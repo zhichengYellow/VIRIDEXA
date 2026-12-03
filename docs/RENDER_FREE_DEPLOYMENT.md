@@ -14,11 +14,11 @@ TiDB was selected because the full local MySQL allocation was approximately1,136
 
 ## Packaging delivered
 
-- `apps/api/Dockerfile.render`: source-based Maven build and `verify`; runtime uses a Java 21 JRE rather than shipping the JDK/Maven/source. Non-root UID 10001. Existing Compose Dockerfile is retained.
+- Repository-root `Dockerfile.render` builds Vue and Spring Boot and serves both under the Render domain. The final Java 21 runtime runs as UID 10001 and includes only the application JAR, startup script and public site assets. The earlier API-only Dockerfile remains available under `apps/api/`.
 - `Dockerfile.render.dockerignore`: source-only build context; excludes local target artifacts, environment files and scientific inputs. Global API `.dockerignore` also correctly admits the actual release JAR for the existing Compose build.
 - `deploy/render-start.sh`: explicit 224 MiB heap, 128 MiB metaspace, 32 MiB code cache, 16 MiB direct memory, 512 KiB thread stacks, Serial GC and exit-on-OOM. Requires verified external MySQL TLS and HTTPS frontend origin; refuses database administrator identity and remote-model credentials.
 - `application-render.yml`: Render `$PORT`/0.0.0.0; readonly pool maximum 3/minimum idle 0; Tomcat max16/min2 threads; Flyway disabled in the running public service; secure session cookies; public health only, API docs disabled.
-- `render.yaml`: optional Blueprint, `plan: free`, source Docker build context limited to `apps/api`, manual deployments, no database/disk/paid resources declared, secrets requested from the operator.
+- `render.yaml`: optional Blueprint, `plan: free`, repository-root Docker context restricted by `Dockerfile.render.dockerignore`, manual deployments, no database/disk/paid resources declared, secrets requested from the operator.
 
 The account/review pools retain their existing separate identities, max2/max3 connections and lazy minimum idle0. Maximum application pool connections are therefore 8, excluding any separately operated migration process. Do not replace these identities with an administrator to bypass cloud permissions.
 
@@ -32,13 +32,13 @@ For manual Web Service creation:
 | --- | --- |
 | Runtime | Docker |
 | Plan | Free |
-| Root Directory | `apps/api` |
+| Root Directory | Leave blank (repository root) |
 | Dockerfile Path | `./Dockerfile.render` |
 | Docker Build Context | `.` within that root |
 | Health Check | `/actuator/health` |
 | Auto deploy | Off for the trial |
 
-Docker handles Maven compilation and startup. Do not use a Node build command for the API. Render provides `PORT`; no public MySQL port is created by this configuration.
+Docker builds Vue and Maven itself. For an existing manually configured API service, update Root Directory and Docker Build Context in Settings, then use Manual Deploy → Deploy latest commit. Render provides `PORT` and `RENDER_EXTERNAL_URL`. When testing from Render directly with Turnstile enabled, allow the Render hostname in both the widget settings and `TURNSTILE_HOSTNAMES`.
 
 Set these in server-side settings, never in Vue or Git:
 
@@ -70,7 +70,7 @@ The bridge preserves browser session cookies, Origin and CSRF tokens; strips cli
 
 Do not configure wildcard trusted proxy CIDRs or blindly trust forwarded client IPs. This bridge does not yet establish an authenticated true-client-IP chain to Render, so backend IP limits can group visitors behind a proxy. Account quotas still apply; shared-IP false positives need verification during live acceptance. Do not relax those checks to make the demo appear successful.
 
-Dynamic `/media/*` files and protected evidence files are **not** uploaded into this API image and are not proxied as though present. Existing curated frontend botanical assets still display; dynamic photos need a separately reviewed persistent-media plan. No raw PDF, database snapshot or protected data is packed into either image/static assets.
+The full-stack image and Cloudflare build include the 63 WebP derivatives listed by `apps/web/public/media/attribution.json`. The browser fetches these at `/media/*` with attribution and plant identity provided by the API. Distribute only listed derivatives with their attribution. Keep original images, protected evidence and database snapshots outside the build.
 
 ## Free-tier persistence and availability
 

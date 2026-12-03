@@ -1,6 +1,7 @@
 package org.viridexa.api.config;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -20,14 +21,20 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableMethodSecurity
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+            @Value("${viridexa.site.enabled:false}") boolean siteEnabled) throws Exception {
         return http
                 .cors(cors -> {})
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .exceptionHandling(e -> e.authenticationEntryPoint((request,response,error) -> {response.setStatus(401);response.setContentType("application/json");response.getWriter().write("{\"code\":\"UNAUTHORIZED\"}");}).accessDeniedHandler((request,response,error) -> {response.setStatus(403);response.setContentType("application/json");response.getWriter().write("{\"code\":\"FORBIDDEN\"}");}))
-                .authorizeHttpRequests(authorize -> authorize
+                .authorizeHttpRequests(authorize -> {
+                    if (siteEnabled) {
+                        authorize.requestMatchers(HttpMethod.GET, RenderSiteController.PUBLIC_PATHS).permitAll()
+                                .requestMatchers(HttpMethod.HEAD, RenderSiteController.PUBLIC_PATHS).permitAll();
+                    }
+                    authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/showcase", "/api/v1/security/meta", "/api/v1/csrf", "/api/v1/agent/meta").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/agent/runs", "/api/v1/agent/runs/*/cancel").authenticated()
@@ -42,7 +49,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api-docs/**", "/swagger-ui/**", "/docs").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
                         .requestMatchers("/actuator/health").permitAll()
-                        .anyRequest().denyAll())
+                        .anyRequest().denyAll();
+                })
                 .build();
     }
 
@@ -51,9 +59,12 @@ public class SecurityConfig {
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(
-            @Value("${viridexa.cors.allowed-origin:http://localhost:5173}") String allowedOrigin) {
+            @Value("${viridexa.cors.allowed-origin:http://localhost:5173}") String allowedOrigin,
+            @Value("${viridexa.site.enabled:false}") boolean siteEnabled,
+            @Value("${RENDER_EXTERNAL_URL:}") String renderOrigin) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(allowedOrigin));
+        configuration.setAllowedOrigins(siteEnabled && renderOrigin.matches("https://[a-z0-9-]+\\.onrender\\.com")
+                ? Stream.of(allowedOrigin, renderOrigin).distinct().toList() : List.of(allowedOrigin));
         configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Accept", "Content-Type", "Authorization", "X-CSRF-TOKEN"));
         configuration.setAllowCredentials(false);

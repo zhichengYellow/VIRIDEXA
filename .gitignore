@@ -39,3 +39,6 @@ __pycache__/
 **/.wrangler/
 **/.dev.vars
 **/.dev.vars.*
+
+# Private Render environment import (contains real credentials)
+/form.env

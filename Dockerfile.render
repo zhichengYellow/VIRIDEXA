@@ -1,0 +1,25 @@
+# Render full stack: use the repository root as Docker build context.
+FROM node:22-bookworm-slim AS web
+WORKDIR /web
+COPY apps/web/package.json apps/web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY apps/web/ ./
+RUN npm run build
+
+FROM maven:3.9.9-eclipse-temurin-21 AS api
+WORKDIR /build
+COPY apps/api/pom.xml ./
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp dependency:go-offline
+COPY apps/api/src ./src
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp verify
+
+FROM eclipse-temurin:21-jre-jammy
+WORKDIR /app
+RUN groupadd --gid 10001 viridexa && useradd --uid 10001 --gid 10001 --no-create-home viridexa
+COPY --from=api --chown=10001:10001 /build/target/viridexa-api-0.1.0.jar /app/app.jar
+COPY --from=web /web/dist/ /app/site/
+COPY --chmod=0555 apps/api/deploy/render-start.sh /app/render-start.sh
+USER 10001:10001
+ENV SPRING_PROFILES_ACTIVE=render,tidb VIRIDEXA_SITE_ENABLED=true
+EXPOSE 10000
+ENTRYPOINT ["/app/render-start.sh"]

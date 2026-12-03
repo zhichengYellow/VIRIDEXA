@@ -6,8 +6,8 @@ services:
     plan: free
     # Asia deployment for the ap-northeast-1 TiDB endpoint; no measured latency claim.
     region: singapore
-    dockerfilePath: ./apps/api/Dockerfile.render
-    dockerContext: ./apps/api
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
     healthCheckPath: /actuator/health
     autoDeployTrigger: "off"
     envVars:
