@@ -23,3 +23,39 @@ test('upstream errors and redirects never fabricate query results',async()=>{
  globalThis.fetch=async()=>new Response(null,{status:302,headers:{Location:'https://evil.example'}});assert.equal((await proxy.fetch(new Request('https://front.invalid/api/v1/plants'),env)).status,502)
  }finally{globalThis.fetch=original}
 })
+
+test('public health uses only the exact upstream health path and strips internal details', async () => {
+  const original = globalThis.fetch
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), env.API_ORIGIN + '/actuator/health')
+      assert.equal(new Headers(init?.headers).get('Cookie'), null)
+      return Response.json({ status: 'UP', components: { db: { details: 'private' } } })
+    }
+    const result = await proxy.fetch(new Request('https://front.invalid/actuator/health?ignored=true',
+      { headers: { Cookie: 'JSESSIONID=ignored' } }), env)
+    assert.equal(result.status, 200)
+    assert.deepEqual(await result.json(), { status: 'UP' })
+    assert.equal(result.headers.get('Cache-Control'), 'no-store')
+    globalThis.fetch = async () => Response.json({ status: 'DOWN' }, { status: 503 })
+    const down = await proxy.fetch(new Request('https://front.invalid/actuator/health'), env)
+    assert.equal(down.status, 503)
+    assert.deepEqual(await down.json(), { code: 'BACKEND_UNHEALTHY' })
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('Render HTML wakes are reported as errors instead of appearing to be successful API responses', async () => {
+  const original = globalThis.fetch
+  try {
+    globalThis.fetch = async () => new Response('<html>loading</html>',
+      { status: 503, headers: { 'Content-Type': 'text/html' } })
+    const response = await proxy.fetch(new Request('https://front.invalid/api/v1/plants'), env)
+    assert.equal(response.status, 503)
+    assert.equal(response.headers.get('Retry-After'), '10')
+    assert.deepEqual(await response.json(), { code: 'BACKEND_UNAVAILABLE_OR_WAKING' })
+  } finally {
+    globalThis.fetch = original
+  }
+})

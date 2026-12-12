@@ -1,6 +1,23 @@
-# Cloudflare Workers Free · 首轮静态前端适配
+# Cloudflare Workers Free 公网前端部署
 
-日期：2026-10-29。仓库：`zhichengYellow/VIRIDEXA`。此轮仅准备部署并进行本地验证，没有登录 Cloudflare、上传版本、实际发布或推送 GitHub。
+仓库为 `zhichengYellow/VIRIDEXA`。默认配置面向公网验收，Cloudflare 提供 Vue 和授权静态图片，同源 Worker 将 `/api/*` 和唯一公开健康路径 `/actuator/health` 转发到 Render。Spring Boot 在 Render 查询 TiDB。
+
+在 Worker 的运行时变量中设置 `API_ORIGIN` 为 Render 控制台显示的实际 HTTPS 服务原点，格式为 `https://<service>.onrender.com`。在 Render 保留已配置的 TiDB 账户，并把 `WEB_ORIGIN` 设成答辩使用的 Cloudflare HTTPS 前端原点。数据库和 Turnstile 凭据由后端管理。配置里的 `keep_vars` 保留控制台填写的 `API_ORIGIN`，避免重新部署时清空。
+
+旧部署命令中的 `--config wrangler.render.jsonc` 仍可使用。纯静态演示可显式使用 `--config wrangler.static.jsonc`。默认配置健康检查只返回公开状态，不转发认证凭据或健康组件详情。Render 未配置、唤醒或返回 HTML 时，Worker 会返回明确的 JSON 错误。
+
+发布后执行只读验收。两个参数分别为实际 Cloudflare 和 Render 公网原点。
+
+```sh
+cd apps/web
+node scripts/check-cloud-deployment.mjs "$FRONTEND_ORIGIN" "$RENDER_ORIGIN"
+```
+
+验收输出记录健康状态、中文搜索、详情深链接和向日葵 WebP 的 HTTP 响应与单次耗时。答辩时可以补充 Render 的 Live 状态、提交号及浏览器 Network 截图。命令失败时以输出的失败步骤定位故障。
+
+## 首轮静态适配记录
+
+以下为 2026-10-29 纯静态环境的原始适配记录和历史结果。静态场景改用 `wrangler.static.jsonc`。
 
 ## 控制台填写
 
@@ -13,7 +30,7 @@
 | 生产分支 | `main` |
 | Node 版本 | `22.20.0`（现有 `.nvmrc`；可同时设置构建变量 `NODE_VERSION=22.20.0`） |
 | 构建命令 | `npm run build` |
-| 部署命令 | `npx wrangler deploy` |
+| 静态演示部署命令 | `npx wrangler deploy --config wrangler.static.jsonc` |
 | 非生产分支预览命令 | `npx wrangler preview` |
 
 Wrangler 已作为精确版本 `4.154.0` 写入前端开发依赖和 lockfile。控制台应安装开发依赖，不设置 `NODE_ENV=production` / `npm ci --omit=dev`，否则 Vite、TypeScript、Wrangler 不可用。平台自动安装依赖；若改为自行安装的流水线，先在 `apps/web` 执行 `npm ci`。
@@ -30,16 +47,16 @@ cd apps/web
 npm ci
 npm run build
 npm test
-npx wrangler deploy --dry-run
+npx wrangler deploy --config wrangler.static.jsonc --dry-run
 # 仅本地模拟，不会部署到 Cloudflare
-npx wrangler dev --ip 127.0.0.1 --port 8787
+npx wrangler dev --config wrangler.static.jsonc --ip 127.0.0.1 --port 8787
 ```
 
 `npm run preview:cloudflare` 也可启动本地模拟。它不同于控制台的远程 `wrangler preview`。`npm run preview` 是 Vite 预览，不能替代 Workers 路由校验。
 
 ## 部署边界与 API 审计
 
-`apps/web/wrangler.jsonc` 将 `assets.directory` 设为 `./dist`，`not_found_handling` 设为 `single-page-application`。没有 Java Worker 入口，没有把 Spring Boot/MySQL 搬到 Workers。`vite.config.ts` 中 `/api` 代理只在 Vite 开发服务器生效，不会随构建部署。
+纯静态版 `apps/web/wrangler.static.jsonc` 将 `assets.directory` 设为 `./dist`，`not_found_handling` 设为 `single-page-application`。没有 Java Worker 入口，没有把 Spring Boot/MySQL 搬到 Workers。`vite.config.ts` 中 `/api` 代理只在 Vite 开发服务器生效，不会随构建部署。
 
 | 请求 / 资源组 | 无后端的状态 |
 | --- | --- |

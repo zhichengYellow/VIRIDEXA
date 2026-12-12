@@ -21,7 +21,72 @@ const traitLabels:Record<string,string>={'leaf shape':'叶形','leaf margin':'�
 function recordFields(value:unknown):Record<string,unknown>{const n=payload(value),out:Record<string,unknown>={};for(const [key,title] of Object.entries(fieldLabels))if(n[key]!==null&&n[key]!==undefined)out[title]=n[key];if(n.traits&&typeof n.traits==='object')for(const [key,v] of Object.entries(n.traits))out[`${traitLabels[key]||key} · 来源提取`]=v;if(Array.isArray(n.classification))out['分类链 · 来源记录']=n.classification.map(x=>{const r=payload(x);return `${r.name||''} (${r.rank||''})`}).join(' → ');return out}
 const observedTraits=computed(()=>{const out:{key:string;title:string;value:string;candidateId:string;confidence:string}[]=[];const seen=new Set<string>();for(const record of detail.value?.records||[]){const n=payload(record.normalized_payload);if(record.pipeline!=='MORPHOLOGY'||!n.traits||typeof n.traits!=='object')continue;for(const [key,value] of Object.entries(n.traits)){if(value===null||value===undefined||value==='')continue;const identity=key+JSON.stringify(value);if(seen.has(identity))continue;seen.add(identity);out.push({key:identity,title:traitLabels[key]||key,value:label(value),candidateId:record.id,confidence:record.knowledge_confidence||'UNRESOLVED'});if(out.length>=8)return out}}return out})
 const familyRecord=computed(()=>detail.value?.taxonomy.find(t=>t.taxon_rank==='FAMILY'))
-async function load(){ctl?.abort();const current=new AbortController();ctl=current;plant.value=null;node.value=null;sources.value=[];detail.value=null;error.value='';sourceError.value='';loading.value=true;try{const id=String(route.params.id),admin=route.query.scope==='admin';const [data,sourceResult,rich]=await Promise.allSettled([workbenchApi.plant(id,admin,current.signal),fetch(`/api/v1/plants/${encodeURIComponent(id)}/sources`,{credentials:'include',signal:current.signal,headers:{Accept:'application/json'}}).then(async r=>{if(!r.ok)throw Error(`来源记录暂不可用（${r.status}）`);return await r.json() as PlantSourceView}),fetch(`/api/v1/plants/${encodeURIComponent(id)}`,{signal:current.signal}).then(async r=>{if(!r.ok)throw Error();return await r.json() as Record<string,unknown>})]);if(ctl!==current)return;if(data.status==='fulfilled'){plant.value=data.value.plant as PlantRich;node.value=data.value.graphNodeId;sources.value=data.value.sources;notice.value=data.value.notice}else throw data.reason;if(rich.status==='fulfilled')plant.value={...plant.value,...rich.value} as PlantRich;if(sourceResult.status==='fulfilled')detail.value=sourceResult.value;else sourceError.value=(sourceResult.reason as Error).message}catch(e){if((e as Error).name!=='AbortError'&&ctl===current)error.value=(e as Error).message}finally{if(ctl===current)loading.value=false}}
+async function readJson<T>(path: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(path, {
+    credentials: 'include',
+    signal,
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) {
+    throw new Error(`植物资料暂不可用（${response.status}）`)
+  }
+  return response.json() as Promise<T>
+}
+
+async function load() {
+  ctl?.abort()
+  const current = new AbortController()
+  ctl = current
+  plant.value = null
+  node.value = null
+  sources.value = []
+  detail.value = null
+  notice.value = ''
+  error.value = ''
+  sourceError.value = ''
+  loading.value = true
+
+  const id = String(route.params.id)
+  const path = `/api/v1/plants/${encodeURIComponent(id)}`
+  const admin = route.query.scope === 'admin'
+  const active = () => ctl === current && !current.signal.aborted
+  const signal = AbortSignal.any([current.signal, AbortSignal.timeout(25_000)])
+
+  const catalogue = readJson<PlantRich>(path, signal)
+  const enrichment = workbenchApi.plant(id, admin, signal)
+  const provenance = readJson<PlantSourceView>(`${path}/sources`, signal).then(data => {
+    if (active()) detail.value = data
+  }, cause => {
+    if (active()) sourceError.value = (cause as Error).message
+  })
+
+  const base = catalogue.then(record => {
+    if (!active() || admin) return
+    plant.value = { ...record, ...plant.value }
+    loading.value = false
+  })
+  const extended = enrichment.then(data => {
+    if (!active()) return
+    plant.value = { ...data.plant, ...plant.value,
+      identityState: data.plant.identityState, publicationState: data.plant.publicationState }
+    node.value = data.graphNodeId
+    sources.value = data.sources
+    notice.value = data.notice
+    loading.value = false
+    if (admin) {
+      void catalogue.then(record => {
+        if (active()) plant.value = { ...plant.value!, ...record }
+      }, () => {})
+    }
+  })
+  const [publicResult, researchResult] = await Promise.allSettled([base, extended, provenance])
+  if (!active()) return
+  loading.value = false
+  if (!plant.value) {
+    const failure = admin ? researchResult : publicResult
+    error.value = failure.status === 'rejected' ? (failure.reason as Error).message : '植物资料暂不可用。'
+  }
+}
 watch([()=>route.params.id,()=>route.query.scope],load);onMounted(load);onUnmounted(()=>ctl?.abort())
 </script>
 

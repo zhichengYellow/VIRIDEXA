@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { botanicalAsset } from '../ui/botanical'
+import { botanicalAsset, botanicalSrcset, showcaseCrop } from '../ui/botanical'
 import { queueMediaLookup } from '../api/media-queue'
 import UiIcon from './UiIcon.vue'
 type Media={scientificName:string;author:string;license:string;sourceUrl:string;imageUrl:string;width:number;height:number}
@@ -50,7 +50,7 @@ function observe() {
   failedStatic.value = false
   media.value = null
   const { plantId, name } = props
-  if (!plantId || !figure.value) return
+  if (!plantId || !figure.value || showcaseCrop(name)) return
   if (props.eager || typeof IntersectionObserver === 'undefined') {
     void load(plantId, name)
     return
@@ -69,6 +69,6 @@ onMounted(observe)
 watch(() => [props.plantId, props.name, props.eager], observe)
 onUnmounted(reset)
 
-const srcset=computed(()=>{if(media.value){const base=media.value.imageUrl.replace(/-full\.webp$/, '');return `${base}-640.webp 640w, ${base}-960.webp 960w, ${media.value.imageUrl} ${media.value.width}w`}const image=asset.value;return image?[384,640,960].map(w=>`${image.file.replace('.webp','-'+w+'.webp')} ${w}w`).join(',')+`,${image.file} ${image.width}w`:undefined})
+const srcset=computed(()=>{if(media.value){const base=media.value.imageUrl.replace(/-full\.webp$/, '');return `${base}-640.webp 640w, ${base}-960.webp 960w, ${media.value.imageUrl} ${media.value.width}w`}const image=asset.value;return image ? botanicalSrcset(image) : undefined})
 </script>
-<template><figure ref="figure" class="botanical-image" :class="{'is-plate':!media&&asset?.kind==='plate','is-unillustrated':!media&&!asset}"><img v-if="media||asset" :src="media?.imageUrl||asset!.file" :srcset="srcset" :sizes="sizes" :alt="`${media?.scientificName||asset?.species} · 植物图鉴插图`" :loading="eager?'eager':'lazy'" :fetchpriority="eager?'high':'auto'" :width="media?.width||asset?.width" :height="media?.height||asset?.height" decoding="async" @error="media?media=null:failedStatic=true"/><div v-else class="botanical-unillustrated"><UiIcon name="leaf" :size="60"/><span>BOTANICAL RECORD</span><small>暂无对应授权图像</small></div><figcaption v-if="media||(caption&&asset)" :class="{'dynamic-media-credit':!!media}"><a v-if="media&&caption" :href="media.sourceUrl" target="_blank" rel="noopener noreferrer">{{media.author}} · {{media.license}}</a><span v-else-if="media" :title="`${media.author} · ${media.license}`">{{media.author}} · {{media.license}}</span><a v-else-if="asset" :href="asset.url" target="_blank" rel="noopener noreferrer">{{asset.credit}} · {{asset.license}}</a><span>图鉴插图，非鉴定证据</span></figcaption></figure></template>
+<template><figure ref="figure" class="botanical-image" :class="{'is-plate':!media&&asset?.kind==='plate','is-unillustrated':!media&&!asset}"><img v-if="media||asset" :src="media?.imageUrl||asset!.file" :srcset="srcset" :sizes="sizes" :alt="`${media?.scientificName||asset?.species} · 植物图鉴插图`" :loading="eager?'eager':'lazy'" :fetchpriority="eager?'high':'auto'" :width="media?.width||asset?.width" :height="media?.height||asset?.height" decoding="async" @error="media?media=null:failedStatic=true"/><div v-else class="botanical-unillustrated"><UiIcon name="leaf" :size="60"/><span>BOTANICAL RECORD</span><small>暂无对应授权图像</small></div><figcaption v-if="media||(asset&&(caption||asset.variants))" :class="{'dynamic-media-credit':!!media||!!asset?.variants}"><a v-if="media&&caption" :href="media.sourceUrl" target="_blank" rel="noopener noreferrer">{{media.author}} · {{media.license}}</a><span v-else-if="media" :title="`${media.author} · ${media.license}`">{{media.author}} · {{media.license}}</span><a v-else-if="asset&&caption" :href="asset.url" target="_blank" rel="noopener noreferrer">{{asset.credit}} · {{asset.license}}</a><span v-else-if="asset" :title="`${asset.credit} · ${asset.license}`">{{asset.credit}} · {{asset.license}}</span><span>图鉴插图，非鉴定证据</span></figcaption></figure></template>

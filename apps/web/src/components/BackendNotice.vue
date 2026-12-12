@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { backendAvailable } from '../security/backendAvailability'
-const unavailable = ref(false), checking = ref(false)
+import { checkBackend, type BackendState } from '../security/backendAvailability'
+const state = ref<BackendState>('ready'), checking = ref(false)
 let controller: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 async function check() {
@@ -10,19 +10,23 @@ async function check() {
   const current = new AbortController()
   controller = current
   checking.value = true
-  timer = setTimeout(() => current.abort(), 6000)
-  const available = await backendAvailable(current.signal)
+  timer = setTimeout(() => current.abort(), 28_000)
+  const result = await checkBackend(current.signal)
   if (controller !== current) return
   clearTimeout(timer)
-  unavailable.value = !available
+  state.value = result
   checking.value = false
 }
 onMounted(check)
 onUnmounted(() => { controller?.abort(); controller = undefined; clearTimeout(timer) })
 </script>
 <template>
-  <aside v-if="unavailable" class="backend-notice" role="status" aria-label="后端连接状态">
-    <div><strong>后端尚未连接 · 前端展示模式</strong><p>目前可浏览页面与静态介绍。植物检索、实时详情与图片、图谱数据、实验台、研究助手、登录注册和审核暂不可用；技术看板历史快照不代表当前数据库。</p></div>
+  <aside v-if="state !== 'ready'" class="backend-notice" role="status" aria-label="后端连接状态">
+    <div>
+      <strong>{{ state === 'unconfigured' ? '当前站点未连接查询服务' : '查询服务暂未响应' }}</strong>
+      <p v-if="state === 'unconfigured'">仍可浏览精选作物图片。实时检索需要为当前站点配置 API 转发。</p>
+      <p v-else>云端服务可能正在启动。可先浏览精选作物图片，稍后重新检查连接。</p>
+    </div>
     <button type="button" :disabled="checking" @click="check">{{ checking ? '检查中…' : '重新检查连接' }}</button>
   </aside>
 </template>

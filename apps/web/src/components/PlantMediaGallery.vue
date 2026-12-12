@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue'
 import BotanicalImage from './BotanicalImage.vue'
+import { showcaseCrop } from '../ui/botanical'
 type Photo={scientificName:string;author:string;license:string;sourceUrl:string;sha256:string;imageUrl:string;width:number;height:number}
 const props=defineProps<{plantId:number;name:string}>(),photos=ref<Photo[]>([]),chosen=ref(''),failed=ref(new Set<string>())
 let ctl:AbortController|null=null
 const available=computed(()=>photos.value.filter(p=>!failed.value.has(p.sha256))),current=computed(()=>available.value.find(p=>p.sha256===chosen.value)||available.value[0])
-async function load(){ctl?.abort();const request=new AbortController();ctl=request;photos.value=[];chosen.value='';failed.value=new Set();try{const r=await fetch(`/api/v1/plants/${props.plantId}/media`,{signal:request.signal});if(!r.ok)return;const rows=await r.json() as Photo[];if(ctl!==request||request.signal.aborted)return;photos.value=rows.filter(p=>p.scientificName===props.name&&['CC0','CC-BY'].includes(p.license)&&/^\/media\/[a-f0-9]{64}-full\.webp$/.test(p.imageUrl)&&/^https:\/\/www\.inaturalist\.org\/observations\/\d+$/.test(p.sourceUrl))}catch{ /* Static licensed illustration remains usable offline. */ }}
+async function load(){ctl?.abort();const request=new AbortController();ctl=request;photos.value=[];chosen.value='';failed.value=new Set();if (showcaseCrop(props.name)) return;try{const r=await fetch(`/api/v1/plants/${props.plantId}/media`,{signal:request.signal});if(!r.ok)return;const rows=await r.json() as Photo[];if(ctl!==request||request.signal.aborted)return;photos.value=rows.filter(p=>p.scientificName===props.name&&['CC0','CC-BY'].includes(p.license)&&/^\/media\/[a-f0-9]{64}-full\.webp$/.test(p.imageUrl)&&/^https:\/\/www\.inaturalist\.org\/observations\/\d+$/.test(p.sourceUrl))}catch{ /* Static licensed illustration remains usable offline. */ }}
 function missing(){if(current.value)failed.value=new Set([...failed.value,current.value.sha256])}
 onMounted(load);watch([()=>props.plantId,()=>props.name],load);onUnmounted(()=>ctl?.abort())
 </script>

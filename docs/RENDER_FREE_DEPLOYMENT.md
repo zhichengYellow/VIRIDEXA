@@ -53,7 +53,7 @@ Database schema/data preparation and dedicated migration authorization must prec
 
 ## Cloudflare connection (optional configuration)
 
-Static-only deployment still uses `apps/web/wrangler.jsonc`. After the actual Render service and database are ready, the optional bridge is:
+The default `apps/web/wrangler.jsonc` serves the site and proxies API calls. The static-only demonstration uses `apps/web/wrangler.static.jsonc`. The older `wrangler.render.jsonc` command remains supported:
 
 ```sh
 cd apps/web
@@ -64,7 +64,7 @@ npx wrangler deploy --config wrangler.render.jsonc --dry-run
 # npx wrangler deploy --config wrangler.render.jsonc
 ```
 
-Set Worker server-side `API_ORIGIN` to the exact HTTPS `https://<service>.onrender.com` origin, no path. No database credentials are sent to Cloudflare/Vue. The optional Worker forwards only `/api/*` to the fixed origin; static SPA assets still use the asset binding. Missing origin gives **503 JSON**, rather than pretending an HTML SPA fallback is an API.
+Set Worker server-side `API_ORIGIN` to the exact HTTPS `https://<service>.onrender.com` origin, no path. No database credentials are sent to Cloudflare/Vue. The Worker forwards API requests and the exact public `/actuator/health` path to the fixed origin; static SPA assets still use the asset binding. Missing origin gives **503 JSON**, rather than pretending an HTML SPA fallback is an API.
 
 The bridge preserves browser session cookies, Origin and CSRF tokens; strips client-supplied forwarding headers; refuses redirects, arbitrary upstreams and unsupported methods; limits request body to 64 KiB and upstream wait to 25s; API responses use `no-store`. It contains no model/database logic. Proxy tests are deterministic mocks, not a live cloud login/CSRF integration result. Once deployed, verify actual login, register, logout, CSRF rejection and review authorization through the frontend origin before declaring the connection complete.
 

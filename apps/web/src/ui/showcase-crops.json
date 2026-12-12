@@ -1,0 +1,136 @@
+[
+  {
+    "id": 26923,
+    "nameZh": "向日葵",
+    "species": "Helianthus annuus",
+    "file": "/media/9e2cabf3564ba50b5b42729ae91c32a81a0457f0ecd5abd8d038c0a6bb2f7a21-640.webp",
+    "credit": "(c) Michelle W. （鍾偉瑋）, some rights reserved (CC BY)",
+    "license": "CC-BY",
+    "url": "https://www.inaturalist.org/observations/61287321",
+    "kind": "photo",
+    "width": 2048,
+    "height": 1638,
+    "variants": [
+      {
+        "file": "/media/9e2cabf3564ba50b5b42729ae91c32a81a0457f0ecd5abd8d038c0a6bb2f7a21-640.webp",
+        "width": 640
+      },
+      {
+        "file": "/media/9e2cabf3564ba50b5b42729ae91c32a81a0457f0ecd5abd8d038c0a6bb2f7a21-960.webp",
+        "width": 960
+      },
+      {
+        "file": "/media/9e2cabf3564ba50b5b42729ae91c32a81a0457f0ecd5abd8d038c0a6bb2f7a21-full.webp",
+        "width": 2048
+      }
+    ]
+  },
+  {
+    "id": 38947,
+    "nameZh": "水稻",
+    "species": "Oryza sativa",
+    "file": "/media/11f7f60cbe03808c3a46ad796679270520a485607ed6ec73b9304ccb07d7a520-640.webp",
+    "credit": "(c) Вячеслав Юсупов, some rights reserved (CC BY)",
+    "license": "CC-BY",
+    "url": "https://www.inaturalist.org/observations/190555486",
+    "kind": "photo",
+    "width": 2048,
+    "height": 1365,
+    "variants": [
+      {
+        "file": "/media/11f7f60cbe03808c3a46ad796679270520a485607ed6ec73b9304ccb07d7a520-640.webp",
+        "width": 640
+      },
+      {
+        "file": "/media/11f7f60cbe03808c3a46ad796679270520a485607ed6ec73b9304ccb07d7a520-960.webp",
+        "width": 960
+      },
+      {
+        "file": "/media/11f7f60cbe03808c3a46ad796679270520a485607ed6ec73b9304ccb07d7a520-full.webp",
+        "width": 2048
+      }
+    ]
+  },
+  {
+    "id": 60611,
+    "nameZh": "玉米",
+    "species": "Zea mays",
+    "file": "/media/9b10f2ef41b74cb208a1e6cbd69a180b9fd42faa1646df49e5e77cbdb98645b6-640.webp",
+    "credit": "(c) Илья Руденко, some rights reserved (CC BY)",
+    "license": "CC-BY",
+    "url": "https://www.inaturalist.org/observations/282061777",
+    "kind": "photo",
+    "width": 1536,
+    "height": 2048,
+    "variants": [
+      {
+        "file": "/media/9b10f2ef41b74cb208a1e6cbd69a180b9fd42faa1646df49e5e77cbdb98645b6-640.webp",
+        "width": 640
+      },
+      {
+        "file": "/media/9b10f2ef41b74cb208a1e6cbd69a180b9fd42faa1646df49e5e77cbdb98645b6-960.webp",
+        "width": 960
+      },
+      {
+        "file": "/media/9b10f2ef41b74cb208a1e6cbd69a180b9fd42faa1646df49e5e77cbdb98645b6-full.webp",
+        "width": 1536
+      }
+    ]
+  },
+  {
+    "id": 8064,
+    "nameZh": "油菜",
+    "species": "Brassica napus",
+    "file": "/media/f7a236c04d3a338eaac76e19883417d0fd72ba89c1aaa20214a3919baa9cc2dd-640.webp",
+    "credit": "(c) Thomas Ebner, some rights reserved (CC BY)",
+    "license": "CC-BY",
+    "url": "https://www.inaturalist.org/observations/42400956",
+    "kind": "photo",
+    "width": 1536,
+    "height": 2048,
+    "variants": [
+      {
+        "file": "/media/f7a236c04d3a338eaac76e19883417d0fd72ba89c1aaa20214a3919baa9cc2dd-640.webp",
+        "width": 640
+      },
+      {
+        "file": "/media/f7a236c04d3a338eaac76e19883417d0fd72ba89c1aaa20214a3919baa9cc2dd-960.webp",
+        "width": 960
+      },
+      {
+        "file": "/media/f7a236c04d3a338eaac76e19883417d0fd72ba89c1aaa20214a3919baa9cc2dd-full.webp",
+        "width": 1536
+      }
+    ]
+  },
+  {
+    "id": 9445,
+    "nameZh": "油茶",
+    "species": "Camellia oleifera",
+    "file": "/botanical/camellia-oleifera-640.webp",
+    "credit": "USDA ARS",
+    "license": "公有领域",
+    "url": "https://commons.wikimedia.org/wiki/File:Camellia_oleifera.jpg",
+    "kind": "photo",
+    "width": 1059,
+    "height": 1343,
+    "variants": [
+      {
+        "file": "/botanical/camellia-oleifera-384.webp",
+        "width": 384
+      },
+      {
+        "file": "/botanical/camellia-oleifera-640.webp",
+        "width": 640
+      },
+      {
+        "file": "/botanical/camellia-oleifera-960.webp",
+        "width": 960
+      },
+      {
+        "file": "/botanical/camellia-oleifera.webp",
+        "width": 1059
+      }
+    ]
+  }
+]
