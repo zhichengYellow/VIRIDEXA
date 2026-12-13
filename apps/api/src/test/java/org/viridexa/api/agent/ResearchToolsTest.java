@@ -93,11 +93,20 @@ class ResearchToolsTest {
  @Test void graphNeighborsExposePublishedRelationsAndExcludePendingEdges(){
   String id="plant:9";var published=new org.viridexa.api.graph.GraphContract.Edge("edge:1",id,"taxon:2","IDENTITY_REFERENCE","identified as","PUBLISHED","PUBLISHED",List.of(new org.viridexa.api.graph.GraphContract.SourceReference("source:"+"a".repeat(64),"catalog","a".repeat(64),"v1","OPEN",Map.of())));
   var pending=new org.viridexa.api.graph.GraphContract.Edge("edge:2",id,"taxon:3","IDENTITY_REFERENCE","pending","PENDING","CANDIDATE",List.of());
-  when(graph.neighbors(id,null,null,null,5,null,1)).thenReturn(new org.viridexa.api.graph.GraphContract.Page(List.of(),List.of(published,pending),id,null,false,5,40,"PUBLIC",""));
+  when(graph.publicLinks(id,5)).thenReturn(List.of(published,pending));
   var result=tools.execute("getGraphNeighbors",Map.of("nodeId",id,"limit",5));
   assertEquals(1,result.resultCount());assertEquals("IDENTITY_REFERENCE",result.records().getFirst().fields().get("relationType"));
   assertEquals(id,result.records().getFirst().graphNodeId());assertEquals("/api/v1/graph/nodes/"+id,result.records().getFirst().href());
   assertEquals("a".repeat(64),result.records().getFirst().sources().getFirst().get("sha256"));
  }
  private static ScientificService.SampleComparison row(String sample,String kind,String basis,String unit,String analyte,String evidence){return new ScientificService.SampleComparison(sample,"study",kind,analyte,"1",unit,basis,evidence,new java.math.BigDecimal("1"),"source:"+"d".repeat(64));}
+
+ @Test void plantSourceUsesDirectCitationWithoutAnotherNeighborExpansion(){
+  String id="plant:9";
+  var ref=new org.viridexa.api.graph.GraphContract.SourceReference("source:"+"a".repeat(64),"catalog","a".repeat(64),"v1","UNKNOWN",Map.of("row",7));
+  when(graph.detail(id)).thenReturn(new org.viridexa.api.graph.GraphContract.Node(id,"PLANT","Helianthus annuus","SOURCE_REPORTED","METADATA_ONLY",List.of(ref),Map.of()));
+  var result=tools.execute("getEvidenceLineage",Map.of("recordId",id));
+  assertEquals(7,result.records().getFirst().sources().getFirst().get("row"));
+  verify(graph).detail(id);verifyNoMoreInteractions(graph);
+ }
 }

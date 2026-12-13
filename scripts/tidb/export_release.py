@@ -19,7 +19,7 @@ def main():
     def source_revision():
         return query(f"SELECT JSON_ARRAY((SELECT COUNT(*) FROM {identifier(schema)}.scientific_candidate),(SELECT COALESCE(SUM(CRC32(CONCAT(id,content_sha256,normalization_state))),0) FROM {identifier(schema)}.scientific_candidate),(SELECT COUNT(*) FROM {identifier(schema)}.review_event),(SELECT COUNT(*) FROM {identifier(schema)}.source_record_access),(SELECT COALESCE(SUM(CRC32(CONCAT(candidate_id,visibility,content_sha256))),0) FROM {identifier(schema)}.source_record_access),(SELECT COALESCE(SUM(CRC32(projection_sha256)),0) FROM {identifier(schema)}.ontology_projection));")
     metadata=rows(f"SELECT JSON_OBJECT('name',table_name,'type',table_type) FROM information_schema.tables WHERE table_schema='{schema}';")
-    tables={x['name'] for x in metadata if x['type']=='BASE TABLE'}-{'flyway_schema_history'};views={x['name'] for x in metadata if x['type']=='VIEW'}
+    tables={x['name'] for x in metadata if x['type']=='BASE TABLE'}-{'flyway_schema_history','agent_model_budget'};views={x['name'] for x in metadata if x['type']=='VIEW'}
     foreign=rows(f"SELECT JSON_OBJECT('table',table_name,'parent',referenced_table_name,'column',column_name,'parentColumn',referenced_column_name) FROM information_schema.key_column_usage WHERE table_schema='{schema}' AND referenced_table_name IS NOT NULL;")
     deps={t:{f['parent'] for f in foreign if f['table']==t and f['parent']!=t} for t in tables}
     table_order=ordered(tables,deps)
@@ -38,7 +38,7 @@ def main():
     view_order=ordered(views,vd)
     counts={t:int(query(f'SELECT COUNT(*) FROM {identifier(schema)}.{identifier(t)};')) for t in table_order}
     revision=source_revision()
-    report={'scope':'complete business tables; source Flyway history archived separately; no account data present','sourceSchema':schema,'tables':counts,'views':view_order,'maxTraitArrayLength':maximum,'ordinalCapacity':1000,'sourceRevision':revision,'exported':False,'cloudImportPerformed':False,'asciiKeyCompatibility':'utf8mb4_bin with ASCII-length CHECK guards'}
+    report={'scope':'complete business tables excluding model quota ledger; source Flyway history archived separately; no account data present','sourceSchema':schema,'tables':counts,'views':view_order,'maxTraitArrayLength':maximum,'ordinalCapacity':1000,'sourceRevision':revision,'exported':False,'cloudImportPerformed':False,'asciiKeyCompatibility':'utf8mb4_bin with ASCII-length CHECK guards'}
     if not args.apply_export:
         print(json.dumps(report,ensure_ascii=False,indent=2));return
     if not args.output:raise SystemExit('--output is required for apply-export')

@@ -18,6 +18,14 @@ class RenderPackagingTests(unittest.TestCase):
     def test_remote_model_refused(self):
         self.assertNotEqual(self.start({'AGENT_MODEL_ENABLED':'true'}).returncode,0)
         self.assertNotEqual(self.start({'OPENROUTER_API_KEY':'isolated-not-a-real-key'}).returncode,0)
+    def test_render_requires_separate_model_budget_credentials(self):
+        patch=dict(SPRING_PROFILES_ACTIVE='render,tidb',AGENT_MODEL_ENABLED='true',
+                   OPENROUTER_API_KEY='isolated-not-a-real-key',AGENT_DB_USERNAME='isolated_quota',AGENT_DB_PASSWORD='isolated-only')
+        result=self.start(patch)
+        self.assertEqual(result.returncode,0)
+        self.assertNotIn(patch['OPENROUTER_API_KEY'],result.stdout+result.stderr)
+        for unsafe in ['isolated_ro','root','tenant.root','']:
+            self.assertNotEqual(self.start({**patch,'AGENT_DB_USERNAME':unsafe}).returncode,0)
     def test_verified_tls_and_no_secret_echo(self):
         for url in ['jdbc:mysql://db.example.invalid/viridexa?useSSL=false','jdbc:mysql://db.example.invalid/viridexa?sslMode=VERIFY_IDENTITY&verifyServerCertificate=false','jdbc:mysql://db.example.invalid/viridexa?sslMode=VERIFY_IDENTITY&sslMode=disabled']:
             r=self.start({'DB_URL':url});self.assertNotEqual(r.returncode,0);self.assertNotIn(url,r.stderr)

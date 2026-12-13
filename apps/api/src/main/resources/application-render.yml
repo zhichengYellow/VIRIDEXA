@@ -29,9 +29,10 @@ server:
 viridexa:
   agent:
     # The Free filesystem is ephemeral. Never reset remote spending limits on wake.
-    enabled: false
-    api-key: ''
+    enabled: ${AGENT_MODEL_ENABLED:false}
+    api-key: ${OPENROUTER_API_KEY:}
     runtime-directory: /tmp/viridexa-agent
+    tool-timeout-seconds: ${AGENT_TOOL_TIMEOUT_SECONDS:8}
     max-concurrent: 1
     max-output-tokens: 600
 springdoc:

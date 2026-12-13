@@ -158,7 +158,7 @@ Current evidence: `reports/tidb-cloud/checks.json`, `verify.log`, `reimport.log`
 
 Render has not yet been deployed and Cloudflare's optional API bridge has not been pointed at a real Render service. A fresh bounded image-build attempt again failed while fetching a Docker Hub authentication token (IPv6 connection timeout), before compiling the image; an actual512MiB Linux container run remains outstanding. The private log is `reports/tidb-cloud/render-image-build.log`. Local JVM tests are not cloud cold-start or container-memory benchmarks.
 
-Render Free remains `AGENT_MODEL_ENABLED=false`: its ephemeral disk cannot safely preserve the existing paid/free remote-call quota ledger. No remote LLM key is packaged or required. Real model availability is not claimed.
+Render Free defaults to `AGENT_MODEL_ENABLED=false`. Optional inference requires the [V27 durable ledger and separate runtime grants](RENDER_FREE_DEPLOYMENT.md#optional-free-only-openrouter-on-render). No key is packaged or required for retrieval.
 
 Confirm spending limit0/free allowance in the provider console; SQL flags cannot establish billing configuration. No tier upgrade/top-up/purchase API is invoked. Real Render session/CSRF/Turnstile, proxy-IP behavior, cold starts and persistent dynamic media still require deployment acceptance. See [Render deployment guide](RENDER_FREE_DEPLOYMENT.md).
 

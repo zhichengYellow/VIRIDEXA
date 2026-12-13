@@ -21,6 +21,20 @@ public class OpenAiModelProvider implements ModelProvider {
     private final OpenRouterBudget budget;
     private final boolean protocolFixture;
 
+    private ModelLedger ledger;
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureStorage(org.springframework.core.env.Environment env) {
+        if(!env.matchesProfiles("render") || !properties.isEnabled())return;
+        String user=env.getProperty("AGENT_DB_USERNAME",""), password=env.getProperty("AGENT_DB_PASSWORD","");
+        if(user.isBlank() || password.isBlank() || user.matches("(?i)(.*\\.)?(root|avnadmin)")
+                || user.equals(env.getProperty("spring.datasource.username"))) {
+            properties.setEnabled(false);
+            return;
+        }
+        ledger=new ModelLedger(env.getRequiredProperty("spring.datasource.url"),user,password);
+        budget.persistIn(ledger);
+    }
+    @jakarta.annotation.PreDestroy void close(){if(ledger!=null)ledger.close();}
     @org.springframework.beans.factory.annotation.Autowired
     public OpenAiModelProvider(AgentProperties properties, ObjectMapper mapper) {this(properties,mapper,false);}
     OpenAiModelProvider(AgentProperties properties,ObjectMapper mapper,boolean protocolFixture) {
@@ -74,6 +88,12 @@ public class OpenAiModelProvider implements ModelProvider {
         HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(timeout).header("Authorization", "Bearer " + properties.getApiKey())
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(requestBody)).build();
         String reservation=remote?budget.reserve():null;
+        if(Thread.currentThread().isInterrupted() || deadline<=System.nanoTime()){
+            if(remote)budget.result(reservation,"NOT_SENT",null,null,"FAILED");
+            throw new ProviderException("MODEL_TIMEOUT");
+        }
+        boolean responseReceived=false;
+        try {
         budget.attempted();
         CompletableFuture<HttpResponse<byte[]>> future=client.sendAsync(request, info->new BoundedBodySubscriber(MAX_BODY));
         HttpResponse<byte[]> response;
@@ -89,6 +109,7 @@ public class OpenAiModelProvider implements ModelProvider {
         byte[] body=response.body();
         if(response.statusCode()==429) throw new ProviderException("MODEL_QUOTA_EXHAUSTED");
         if(response.statusCode()<200||response.statusCode()>=300) throw new ProviderException("MODEL_HTTP_"+response.statusCode());
+        responseReceived=true;
         try {
             JsonNode root=mapper.readTree(body);
             if(remote) {
@@ -100,6 +121,9 @@ public class OpenAiModelProvider implements ModelProvider {
         }
         catch (ProviderException e) { throw e; }
         catch (Exception e) { if(remote)budget.trip("MODEL_INVALID_RESPONSE");throw new ProviderException("MODEL_INVALID_RESPONSE"); }
+        } finally {
+            if(remote && !responseReceived)budget.result(reservation,"UNAVAILABLE",null,null,"FAILED");
+        }
     }
 
     private AgentContract.ModelTurn parse(JsonNode root,List<Map<String,Object>> tools) throws Exception {

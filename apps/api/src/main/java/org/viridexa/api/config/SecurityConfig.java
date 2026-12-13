@@ -37,7 +37,7 @@ public class SecurityConfig {
                     authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/showcase", "/api/v1/security/meta", "/api/v1/csrf", "/api/v1/agent/meta").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/agent/runs", "/api/v1/agent/runs/*/cancel").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/agent/runs", "/api/v1/agent/runs/*/cancel", "/api/v1/agent/conversation/clear").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/agent/runs/*").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/session", "/api/v1/account/login", "/api/v1/account/register").permitAll()
                         .requestMatchers("/api/v1/account/**").authenticated()

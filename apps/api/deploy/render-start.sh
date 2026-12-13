@@ -1,14 +1,18 @@
 #!/bin/sh
 set -eu
-# Fail closed: the Free service loses local quota ledgers across restarts.
-if [ "${AGENT_MODEL_ENABLED:-false}" != false ]; then
-  echo 'Render Free: remote model calls require durable quotas; refusing to start.' >&2
-  exit 1
-fi
-if [ -n "${OPENROUTER_API_KEY:-}" ]; then
-  echo 'Render Free: do not provide a model API key in this deployment.' >&2
-  exit 1
-fi
+# A remote planner requires the database-backed Render profile. Missing configuration
+# keeps normal deployments in search mode. Never use the public DB user for admission.
+case "${AGENT_MODEL_ENABLED:-false}" in
+  true)
+    case ",${SPRING_PROFILES_ACTIVE:-}," in *,render,*) ;; *) exit 1 ;; esac
+    : "${AGENT_DB_USERNAME:?Set the model quota identity}"
+    : "${AGENT_DB_PASSWORD:?Set the model quota password}"
+    : "${OPENROUTER_API_KEY:?Set a fresh server-side key}"
+    case "$AGENT_DB_USERNAME" in root|*.root|avnadmin|"${DB_USERNAME:-}"|"${DB_ACCOUNT_USERNAME:-}"|"${DB_REVIEW_USERNAME:-}") exit 1 ;; esac
+    ;;
+  false) [ -z "${OPENROUTER_API_KEY:-}" ] || exit 1 ;;
+  *) exit 1 ;;
+esac
 : "${DB_URL:?Set the external JDBC URL with verified TLS}"
 # Do not print the URL: some JDBC URLs contain credentials.
 case "$DB_URL" in jdbc:mysql://*) ;; *) echo 'Expected a MySQL JDBC URL.' >&2; exit 1 ;; esac

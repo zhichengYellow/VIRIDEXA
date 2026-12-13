@@ -47,7 +47,7 @@ Set these in server-side settings, never in Vue or Git:
 - `DB_USERNAME` / `DB_PASSWORD`: read-only public query identity, not root/avnadmin.
 - `DB_ACCOUNT_USERNAME` / `DB_ACCOUNT_PASSWORD`, `DB_REVIEW_USERNAME` / `DB_REVIEW_PASSWORD`: separate least-privilege identities. Verify permitted procedure execution and review grants on the selected provider.
 - Real production Turnstile site key, secret and exact frontend hostname are required by the Blueprint. Register the workers.dev hostname if it is the frontend entry point. Do not substitute official test credentials for production.
-- Use `SPRING_PROFILES_ACTIVE=render,tidb` for the selected TiDB path; keep the default MySQL profile separate. Keep `AGENT_MODEL_ENABLED=false`; do not provide an OpenRouter key.
+- Use `SPRING_PROFILES_ACTIVE=render,tidb` for the selected TiDB path; keep the default MySQL profile separate. Leave `AGENT_MODEL_ENABLED=false` and omit the key until the optional database ledger below has been commissioned.
 
 If startup reports a JDBC connection failure, verify the TiDB Starter instance status and remaining free request and storage quota. Check that its public endpoint is enabled, and, if its IP allowlist is restricted, compare it against the current outbound ranges shown for the Render service. Compare the Render JDBC hostname, port and schema with the TiDB connection dialog and keep `sslMode=VERIFY_IDENTITY`. Use the non-admin public reader when testing connectivity. Keep the spending limit at zero if the deployment must remain free.
 
@@ -78,7 +78,16 @@ The full-stack image and Cloudflare build include the 63 WebP derivatives listed
 
 ## Free-tier persistence and availability
 
-Render Free sleeps after inactivity and its local filesystem is ephemeral. Sessions, Agent run state and local quotas can reset on wake/redeploy. For that reason **real remote model calls are explicitly disabled** in this deployment, even though the original durable-volume Compose deployment retains that capability. A reset budget must never permit extra model spending. The six read-only domain tools remain usable in retrieval mode once the actual database and authenticated session work.
+Render Free may lose sessions, conversations and local per-task/token counters on redeploy. The default is authenticated domain retrieval only. The Render model path uses a separate durable ledger for every outbound inference request, including individual tool rounds. Provisioning the ledger does not enable inference.
+
+### Optional free-only OpenRouter on Render
+
+1. With a migration identity, apply [V27](../apps/api/src/main/resources/db/migration/V27__openrouter_admission.sql) once to the application schema. Render disables Flyway. For an existing TiDB baseline apply just this migration through the authorized database change process. Never overwrite or re-seed an existing ledger.
+2. Provision a distinct login with only SELECT and UPDATE on `agent_model_budget`. Check that the table has exactly the seeded row with id 1. Keep the public reader, review and account roles unchanged.
+3. Keep the verified TLS DB URL and `SPRING_PROFILES_ACTIVE=render,tidb`. Set `AGENT_DB_USERNAME` and `AGENT_DB_PASSWORD` in Render, then set a **new** server-only `OPENROUTER_API_KEY` and `AGENT_MODEL_ENABLED=true` together. Never reuse a chat-exposed key. Leave the model and allowlist at `openrouter/free`. No credits, automatic payments or paid fallback. Leave disabled if zero-cost routing cannot be guaranteed.
+4. Check `/api/v1/agent/meta` and a signed-in multi-tool question. A configured model is not proof of actual use. Simple introductions deliberately use retrieval. Check the trace, actual model and returned cost. Disable the flag and remove the key together to turn remote inference off.
+5. A revision-checked write reserves before send, using database time. Limits are 30/site/day and 10/user/day (Asia/Shanghai), 5/site/rolling minute. The ledger keeps up to 31 days of hashed owner IDs and usage records. Network failures count. A missing table, conflict or unresolved reservation prevents further sends. If a deployment dies mid-request, reconcile the pending ID against provider records before an authorized operator releases it. Never reset attempt history. A cost or identity discrepancy requires investigation before re-enabling.
+6. From repo root run `python3 scripts/deploy/check_model_ledger_mysql.py` for a disposable loopback MySQL test. It sends no model requests. This test does not certify a live TiDB grant or provider connection.
 
 The Worker times out after25s; a sleeping Render backend may take longer to wake, producing a truthful 504 and requiring retry. No artificial traffic generator is included to defeat free-service sleep policy. The public API may have larger first-query delays than the static frontend. This is a free demonstration trial, not a promise of always-on production availability.
 

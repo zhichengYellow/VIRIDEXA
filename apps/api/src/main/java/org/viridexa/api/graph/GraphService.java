@@ -250,6 +250,51 @@ SELECT CONCAT('ss:',s.id),CONCAT('sample:',s.id),CONCAT('source:',s.source_id),'
   }
   return "SELECT id,from_id,to_id,relation_type,display_label,verification_state,publication_state,source_id,locator FROM graph_trait_edge WHERE 1=0"+(branches.isEmpty()?"":" UNION ALL "+String.join(" UNION ALL ",branches));
  }
+ /** Read only relationship labels and citations for tools. The live catalog row authorizes
+  * its direct taxon under V20. Never hydrate candidate payloads just to discard them. */
+ public List<Edge> publicLinks(String id,int size){
+  validateId(id);limit(size);
+  if(!id.startsWith("plant:"))return neighbors(id,null,null,null,size,null,1).edges();
+  long plant=Long.parseLong(id.substring(6));
+  var authorized=jdbc.queryForList("""
+    SELECT p.taxon_id,p.source_id,p.locator,t.canonical_name
+    FROM graph_catalog p JOIN taxon t ON t.id=p.taxon_id WHERE p.id=? AND p.is_public=1
+    """,plant);
+  if(authorized.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"目录未公开");
+  var center=authorized.getFirst();
+  String name=text(center,"canonical_name"),source=text(center,"source_id");
+  var rows=jdbc.queryForList("""
+    SELECT links.*,SUBSTRING_INDEX(s.dataset,'/',-1) AS label,s.sha256,s.version_label,s.license_state
+    FROM (
+      SELECT CONCAT('pi:',?) AS id,? AS from_id,CONCAT('taxon:',?) AS to_id,
+         'IDENTITY_REFERENCE' AS relation_type,'目录分类身份引用' AS display_label,
+         'SOURCE_REPORTED' AS verification_state,'METADATA_ONLY' AS publication_state,? AS source_id,? AS locator
+      UNION ALL
+      SELECT CONCAT('pn:',n.id),?,CONCAT('pname:',n.id),'HAS_NAME','目录记录名称',
+         'SOURCE_REPORTED','METADATA_ONLY',?,e.locator
+      FROM plant_name n LEFT JOIN evidence e ON e.id=n.evidence_id
+      WHERE n.plant_id=? AND n.review_state IN ('APPROVED','VERIFIED_FROM_PRINTED_HEADING','SOURCE_REPORTED')
+      UNION ALL
+      SELECT CONCAT('source-name:',?,':',f.id),?,CONCAT('candidate:',f.id),'SOURCE_NAME_RECORD',
+         '原文学名精确相同的来源记录',f.knowledge_confidence,'SOURCE_PUBLIC',f.source_id,f.locator
+      FROM scientific_candidate c JOIN public_source_record f ON f.id=c.id
+      WHERE c.graph_scientific_name=LEFT(?,191) COLLATE utf8mb4_bin
+        AND BINARY JSON_UNQUOTE(JSON_EXTRACT(f.normalized_payload,'$.scientific_name'))=BINARY ?
+      ORDER BY id LIMIT ?
+    ) links LEFT JOIN scientific_source_version s ON s.id=links.source_id ORDER BY links.id
+    """,plant,id,center.get("taxon_id"),source,center.get("locator"),id,source,plant,plant,id,name,name,size);
+  var result=new ArrayList<Edge>();
+  for(var row:rows){
+   List<SourceReference> refs;
+   if(text(row,"id").startsWith("pn:"))refs=references(row);
+   else if(row.get("sha256")==null)refs=List.of();
+   else refs=List.of(new SourceReference(text(row,"source_id"),text(row,"label"),text(row,"sha256"),
+       safeVersion(text(row,"version_label")),text(row,"license_state"),safeLocator(row.get("locator"))));
+   result.add(new Edge(text(row,"id"),text(row,"from_id"),text(row,"to_id"),text(row,"relation_type"),
+       text(row,"display_label"),text(row,"verification_state"),text(row,"publication_state"),refs));
+  }
+  return List.copyOf(result);
+ }
  private Page neighbors(boolean admin,String id,String relation,String type,String state,String publication,int size,String cursor,int depth){
   limit(size);if(depth!=1)throw bad("仅支持一跳展开");
   if(relation!=null&&!RELATION_TYPES.contains(relation))throw bad("未知关系类型");if(type!=null&&!NODE_TYPES.contains(type))throw bad("未知节点类型");if(state!=null&&!STATES.contains(state))throw bad("未知核验状态");
