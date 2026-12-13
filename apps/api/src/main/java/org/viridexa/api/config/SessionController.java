@@ -31,6 +31,8 @@ public class SessionController {
    protection.succeeded(login.username());
    SessionAuthentication.establish(auth,request,response);
    return identity(auth);
+  }catch(AuthenticationServiceException e){
+   throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"账户服务暂不可用");
   }catch(AuthenticationException e){protection.failed(login.username(),request.getRemoteAddr());throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"登录失败");}finally{slots.release();}
  }
  @GetMapping("/api/v1/admin/session") public Map<String,Object> session(Authentication auth){return identity(auth);}
