@@ -17,7 +17,7 @@ export async function searchPlants(query: string, limit = 3, signal?: AbortSigna
     if (status === 429) message = friendlyRateLimit(retryAfter)
     if (code === 'BACKEND_NOT_CONFIGURED') message = '当前站点尚未配置植物查询服务。'
     if (code === 'BACKEND_UNAVAILABLE_OR_WAKING') message = '云端查询服务暂未响应，可能正在启动。请稍后再试。'
-    throw Object.assign(new Error(message), { status })
+    throw Object.assign(new Error(message), { status, code })
   }
   if (response.headers.get('content-type')?.includes('text/html')) {
     throw new Error('植物查询后端尚未连接；当前静态站点无法查询真实数据库。')

@@ -1,0 +1,112 @@
+.specimen-home {
+  --paper: #f8f5ed;
+  --ink: #192c20;
+  --green: #35471e;
+  --line: #cdc8ba;
+  color: var(--ink);
+  background: var(--paper);
+}
+.specimen-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  min-height: min(76vh, 49rem);
+  border-bottom: 1px solid var(--line);
+}
+.specimen-label {
+  align-self: center;
+  min-width: 0;
+  padding: clamp(1.25rem, 3.2vw, 4.25rem);
+}
+.specimen-label h1 {
+  margin: 0;
+  font: 650 clamp(3.8rem, 8vw, 8rem)/1.04 'Songti SC', 'Noto Serif SC', SimSun, serif;
+  letter-spacing: -.055em;
+}
+.specimen-latin {
+  margin: .85rem 0 0;
+  font: italic clamp(1.35rem, 3.2vw, 3.15rem)/1.15 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+.specimen-search {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  border: 1px solid #7a8271;
+  padding: 0 .7rem;
+  margin-top: clamp(1.45rem, 5vw, 3.6rem);
+  min-height: 3.25rem;
+}
+.specimen-search :deep(input) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 1rem;
+  padding: .75rem .25rem;
+}
+.specimen-search button {
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.specimen-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.15rem; margin-top: 1.65rem; }
+.specimen-primary, .specimen-next {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+.specimen-primary { background: var(--green); color: #fff; padding: .6rem 1.3rem; }
+.specimen-primary:hover { background: #263514; }
+.specimen-next { padding: .35rem .1rem; border: 0; background: transparent; color: inherit; }
+.specimen-next:hover { text-decoration: underline; text-underline-offset: .24em; }
+.specimen-photo { position: relative; display: flex; flex-direction: column; min-width: 0; margin: 0; overflow: hidden; }
+.specimen-photo :deep(img) {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  aspect-ratio: 1.35;
+  object-fit: cover;
+  min-height: 0;
+}
+.specimen-photo :deep(figcaption) {
+  position: static;
+  background: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .75rem;
+  padding: .6rem 1rem;
+  line-height: 1.4;
+  font-size: .75rem;
+}
+.specimen-photo :deep(figcaption a) { color: inherit; overflow-wrap: anywhere; }
+.specimen-collection, .specimen-research { width: min(88rem, 91%); margin: 0 auto; }
+.specimen-collection { padding-block: clamp(2rem, 5vw, 5rem); }
+.specimen-collection header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.specimen-collection h2 { margin: 0; font: 650 clamp(1.8rem, 3vw, 2.8rem)/1.1 'Songti SC', serif; }
+.specimen-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.85rem, 2vw, 1.75rem); }
+.specimen-tile { min-width: 0; color: inherit; text-decoration: none; }
+.specimen-tile :deep(figure) { margin: 0; height: auto; min-height: 0; }
+.specimen-tile :deep(img) { width: 100%; aspect-ratio: 3 / 2; height: auto; object-fit: cover; display: block; }
+.specimen-tile h3 { margin: .7rem 0 .15rem; font-size: 1.16rem; }
+.specimen-tile p { margin: 0; font-family: Georgia, serif; font-style: italic; }
+.specimen-tile:hover h3 { text-decoration: underline; text-underline-offset: .24em; }
+.specimen-research { display: flex; flex-wrap: wrap; gap: .8rem 1.8rem; border-top: 1px solid var(--line); padding: 1rem 0 2rem; }
+.specimen-research a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; }
+@media (max-width: 720px) {
+  .specimen-hero { grid-template-columns: 1fr; min-height: 0; }
+  .specimen-label { padding: 1.5rem max(1rem, 5vw); }
+  .specimen-label h1 { font-size: clamp(3rem, 11vw, 4.5rem); }
+  .specimen-latin { margin-top: .35rem; }
+  .specimen-search { margin-top: 1.15rem; }
+  .specimen-actions { margin-top: .9rem; }
+  .specimen-photo :deep(img) { aspect-ratio: 1.4; }
+}
+@media (max-width: 540px) { .specimen-grid { grid-template-columns: 1fr; } }

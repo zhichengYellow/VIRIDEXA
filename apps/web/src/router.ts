@@ -29,7 +29,7 @@ router.beforeEach(async to => {
 })
 
 router.afterEach((to) => {
-  const names: Record<string, string> = { home:'植物探索', explore:'植物图鉴', login:'账户登录', register:'创建账户', account:'我的账户', review:'证据审核', workbench:'科研实验台', 'plant-detail':'植物资料', assistant:'研究助手', 'knowledge-graph':'知识图谱', technology:'技术与知识边界' }
+  const names: Record<string, string> = { home:'植物探索', explore:'植物图鉴', login:'账户登录', register:'创建账户', account:'我的账户', review:'证据审核', workbench:'科研工作台', 'plant-detail':'植物资料', assistant:'AI 助手', 'knowledge-graph':'知识图谱', technology:'关于项目' }
   document.title = `${names[String(to.name)] ?? '页面未找到'} · VIRIDEXA 植序`
 })
 

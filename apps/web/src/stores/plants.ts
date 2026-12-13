@@ -1,9 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { searchPlants } from '../api/plants'
+import { recoverPublicRead, publicReadMessage } from '../api/public-read'
+import { useBackendStore } from './backend'
 import type { PlantRecord } from '../types/plant'
 
 export const usePlantsStore = defineStore('plants', () => {
+  const backend = useBackendStore()
   const query = ref('')
   const items = ref<PlantRecord[]>([])
   const total = ref(0)
@@ -24,14 +27,18 @@ export const usePlantsStore = defineStore('plants', () => {
     loading.value = true
     error.value = ''
     try {
-      const result = await searchPlants(nextQuery, 6, signal, append?nextAfterId.value:undefined)
+      const cursor = append ? nextAfterId.value : undefined
+      const result = await recoverPublicRead(
+        () => searchPlants(nextQuery, 6, AbortSignal.any([signal, AbortSignal.timeout(25_000)]), cursor),
+        signal, backend.recover,
+      )
       if (current !== generation) return
       items.value = append?[...items.value,...result.items]:result.items
       nextAfterId.value=result.nextAfterId
       total.value = result.total
     } catch (cause) {
       if (current !== generation || signal.aborted) return
-      error.value = cause instanceof Error ? cause.message : '植物资料暂时无法读取。'
+      error.value = publicReadMessage(cause, '植物资料暂时无法读取，请稍后重试。')
       if(!append){items.value = [];total.value = 0}
     } finally {
       if (current === generation) loading.value = false

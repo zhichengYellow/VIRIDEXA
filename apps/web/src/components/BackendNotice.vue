@@ -1,33 +1,22 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { checkBackend, type BackendState } from '../security/backendAvailability'
-const state = ref<BackendState>('ready'), checking = ref(false)
-let controller: AbortController | undefined
-let timer: ReturnType<typeof setTimeout> | undefined
-async function check() {
-  controller?.abort()
-  clearTimeout(timer)
-  const current = new AbortController()
-  controller = current
-  checking.value = true
-  timer = setTimeout(() => current.abort(), 28_000)
-  const result = await checkBackend(current.signal)
-  if (controller !== current) return
-  clearTimeout(timer)
-  state.value = result
-  checking.value = false
-}
-onMounted(check)
-onUnmounted(() => { controller?.abort(); controller = undefined; clearTimeout(timer) })
+import { onMounted } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useBackendStore } from '../stores/backend'
+const backend = useBackendStore()
+onMounted(() => { void backend.check() })
 </script>
 <template>
-  <aside v-if="state !== 'ready'" class="backend-notice" role="status" aria-label="后端连接状态">
+  <aside v-if="backend.state !== 'ready' && backend.state !== 'checking'" class="backend-notice"
+    role="status" aria-label="后端连接状态">
     <div>
-      <strong>{{ state === 'unconfigured' ? '当前站点未连接查询服务' : '查询服务暂未响应' }}</strong>
-      <p v-if="state === 'unconfigured'">仍可浏览精选作物图片。实时检索需要为当前站点配置 API 转发。</p>
-      <p v-else>云端服务可能正在启动。可先浏览精选作物图片，稍后重新检查连接。</p>
+      <strong v-if="backend.state === 'warming'">植物档案馆正在苏醒</strong>
+      <strong v-else-if="backend.state === 'unconfigured'">当前站点未连接查询服务</strong>
+      <strong v-else>查询服务暂未响应</strong>
+      <p v-if="backend.state === 'warming'">正在重新连接云端资料。连接恢复后，会自动继续当前的植物查询。</p>
+      <p v-else>实时资料暂不可用，仍可浏览精选作物的授权图片。</p>
     </div>
-    <button type="button" :disabled="checking" @click="check">{{ checking ? '检查中…' : '重新检查连接' }}</button>
+    <RouterLink to="/explore">浏览馆藏</RouterLink>
+    <button v-if="backend.state !== 'warming'" type="button" @click="backend.check()">重新检查连接</button>
   </aside>
 </template>
 <style scoped>

@@ -13,7 +13,7 @@ cd apps/web
 node scripts/check-cloud-deployment.mjs "$FRONTEND_ORIGIN" "$RENDER_ORIGIN"
 ```
 
-验收输出记录健康状态、中文搜索、详情深链接和向日葵 WebP 的 HTTP 响应与单次耗时。答辩时可以补充 Render 的 Live 状态、提交号及浏览器 Network 截图。命令失败时以输出的失败步骤定位故障。
+验收分别记录 Render 直连健康、Cloudflare 回源健康、向日葵中文搜索、详情 API、详情深链接和五张授权 WebP 的结果。Render 直连检查最多等待 70 秒。静态资源与后端分别检查，某一项失败时仍会输出其他结果。脚本仅执行公开 GET，请求超时不能单独证明是冷启动。答辩时补充 Render 的 Live 状态、提交号和浏览器 Network 截图。
 
 ## 首轮静态适配记录
 

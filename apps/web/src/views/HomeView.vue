@@ -1,22 +1,77 @@
 <script setup lang="ts">
-import PlantSearchInput from "../components/PlantSearchInput.vue"
-import {onMounted,onUnmounted,ref} from 'vue'
-import {useRouter} from 'vue-router'
-import type {PlantRecord} from '../types/plant'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import PlantSearchInput from '../components/PlantSearchInput.vue'
+import BackendNotice from '../components/BackendNotice.vue'
 import BotanicalImage from '../components/BotanicalImage.vue'
-import DiscoveryPaths from '../components/DiscoveryPaths.vue'
 import UiIcon from '../components/UiIcon.vue'
-import {useOnboarding} from '../stores/onboarding'
-const router=useRouter(),guide=useOnboarding(),query=ref(''),featured=ref<PlantRecord[]>([]),loading=ref(true),controller=new AbortController()
-onMounted(async()=>{const rows=await Promise.allSettled([2,9445,30610].map(id=>fetch(`/api/v1/plants/${id}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return await r.json() as PlantRecord})));if(!controller.signal.aborted){featured.value=rows.flatMap(r=>r.status==='fulfilled'?[r.value]:[]);loading.value=false}})
-onUnmounted(()=>controller.abort())
-function search(){void router.push({path:'/explore',query:query.value.trim()?{q:query.value.trim()}:{}})}
+import { showcaseCrops } from '../ui/botanical'
+
+const router = useRouter()
+const query = ref('')
+const position = ref(0)
+const specimens = [
+  showcaseCrops[0]!,
+  { id: 2, nameZh: '银杏', species: 'Ginkgo biloba' },
+  ...showcaseCrops.slice(1),
+]
+const current = computed(() => specimens[position.value]!)
+const featured = [showcaseCrops[1]!, showcaseCrops[2]!, showcaseCrops[4]!]
+
+function search() {
+  const term = query.value.trim()
+  void router.push({ path: '/explore', query: term ? { q: term } : {} })
+}
+
+function nextSpecimen() {
+  position.value = (position.value + 1) % specimens.length
+}
 </script>
-<template><main class="museum-home">
-<section class="museum-hero" aria-labelledby="museum-title"><BotanicalImage name="Ginkgo biloba L." eager :caption="false" sizes="100vw"/><div class="museum-hero-shade"></div><div class="museum-hero-copy"><p class="museum-eyebrow">VIRIDEXA · 植序 / A LIVING BOTANICAL MUSEUM</p><h1 id="museum-title">每一片叶子，<br/>都藏着一个世界。</h1><p class="museum-hero-description">从一朵花的颜色，到一片叶子的脉络。<br/>走进植物的世界，发现那些藏在自然里的故事。</p><div class="museum-hero-actions"><RouterLink class="museum-button light" to="/explore">走进植物世界 <UiIcon name="arrow"/></RouterLink><RouterLink class="museum-text-button" to="/plants/2">认识一株植物 <span>↗</span></RouterLink></div></div><div class="museum-hero-bottom"><a href="#encounters">向下漫游 <span>↓</span></a><span>银杏影像 · Dan Keck / CC0 · 图鉴插图</span><span>慢一点，发现多一点。</span></div></section>
-<section id="encounters" class="museum-encounters"><header class="museum-section-heading"><p class="museum-eyebrow">01 / A FEW BEAUTIFUL ENCOUNTERS</p><h2>不必走得很远。<br/><em>先与一株植物相遇。</em></h2><p>一个熟悉的名字，一次新的凝视。<br/>把平常略过的细节，留给这一刻。</p></header><div v-if="featured.length" class="museum-encounter-grid"><article v-for="(plant,index) in featured" :key="plant.id" class="museum-encounter" :class="'encounter-'+index"><RouterLink :to="`/plants/${plant.id}`" :aria-label="`认识 ${plant.nameZh||plant.scientificName}`"><BotanicalImage :name="plant.scientificName" :plant-id="plant.id" :caption="false" sizes="(max-width:700px) 90vw, 40vw"/><span class="museum-plate-number">{{String(index+1).padStart(2,'0')}} / COLLECTION</span></RouterLink><div class="museum-encounter-caption"><div><h3>{{plant.nameZh||plant.scientificName}}</h3><em>{{plant.scientificName}}</em></div><RouterLink :to="`/plants/${plant.id}`" :aria-label="`走近 ${plant.nameZh||plant.scientificName}`">↗</RouterLink></div><p>{{plant.morphology|| '从一幅真实影像，走向它的名称与来源。'}}</p></article></div><p v-else class="museum-loading">{{loading?'植物画廊正在轻轻展开…':'精选资料暂时没有读到。'}} <RouterLink to="/explore">从图鉴继续探索 →</RouterLink></p><RouterLink class="museum-inline-link" to="/explore">去植物画廊，遇见更多名字 <UiIcon name="arrow"/></RouterLink></section>
-<section class="museum-details"><div class="museum-detail-image"><BotanicalImage name="Camellia oleifera" :caption="false" sizes="(max-width:700px) 100vw, 50vw"/><span>观察影像 · Camellia oleifera / USDA ARS · 公有领域</span></div><div class="museum-detail-copy"><p class="museum-eyebrow">02 / THE ART OF NOTICING</p><h2>从一个小细节，<br/><em>打开新的好奇。</em></h2><p>叶子的轮廓、花朵的颜色，或是一株植物的姿态。<br/>不必先懂专业词汇，跟着资料里的线索，慢慢认识。</p><DiscoveryPaths/></div></section>
-<section class="museum-connections"><div><p class="museum-eyebrow">03 / EVERYTHING IS CONNECTED</p><h2>一株植物，<br/>不止一个名字。</h2><p>它的名称从哪里来？它与哪些分类、样本和资料相连？<br/>轻点一个节点，沿着真实的线索，走向下一次发现。</p><RouterLink class="museum-button" to="/knowledge-graph?nodeId=plant:2">看看它与什么相连 <UiIcon name="arrow"/></RouterLink></div><div class="museum-network" aria-label="关系探索的示意，实际关系打开后查询"><span class="network-orbit orbit-one"></span><span class="network-orbit orbit-two"></span><span class="network-seed">银杏<em>Ginkgo biloba</em></span><span class="network-label label-one">名称</span><span class="network-label label-two">分类</span><span class="network-label label-three">来源</span><small>探索方式示意 · 不作为科学关系证据</small></div></section>
-<section class="museum-science"><p class="museum-eyebrow">04 / FOLLOW YOUR CURIOSITY</p><h2>看见自然，<em>也看见背后的科学。</em></h2><div class="museum-science-rows"><RouterLink to="/assistant?plantId=2"><span>01</span><div><h3>问问植序</h3><p>把日常的好奇带进来，一起寻找有出处的回答。</p><small>登录后使用 · 当前为领域检索模式，未连接真实大模型</small></div><UiIcon name="arrow"/></RouterLink><RouterLink to="/workbench?plantId=2"><span>02</span><div><h3>把发现放上研究桌</h3><p>从独立样本、计量单位到原始来源，再靠近一点。</p><small>科研实验台 · 登录后使用</small></div><UiIcon name="arrow"/></RouterLink><RouterLink to="/technology"><span>03</span><div><h3>每一份知识，都有来处</h3><p>走到数字植物馆的幕后，看看资料怎样成为可追溯的知识。</p><small>数据来源 · 科学审核 · 幕后技术</small></div><UiIcon name="arrow"/></RouterLink></div></section>
-<section class="museum-invitation"><p class="museum-eyebrow">THE NEXT DISCOVERY IS YOURS</p><h2>今天，你想认识谁？</h2><form @submit.prevent="search"><UiIcon name="search"/><PlantSearchInput v-model="query" label="搜索植物名称" placeholder="输入一个植物名字，比如：银杏" @select="router.push(`/plants/${$event.id}`)"/><button aria-label="搜索植物" type="submit"><UiIcon name="arrow"/></button></form><div><RouterLink to="/explore">随意逛逛 →</RouterLink><button @click="guide.begin">第一次来？跟着引导走一遍</button></div><p class="museum-fineprint">资料按来源状态呈现；公开可浏览，不等于已经人工科学核验。影像仅用于图鉴展示。</p></section>
-</main></template>
+
+<template>
+  <main class="specimen-home">
+    <section class="specimen-hero" aria-labelledby="specimen-name">
+      <div class="specimen-label">
+        <div aria-live="polite" aria-atomic="true">
+          <h1 id="specimen-name">{{ current.nameZh }}</h1>
+          <p class="specimen-latin" lang="la">{{ current.species }}</p>
+        </div>
+        <form class="specimen-search" role="search" @submit.prevent="search">
+          <UiIcon name="search" :size="21"/>
+          <PlantSearchInput v-model="query" label="搜索植物名称" placeholder="搜索中文名或学名"
+            @select="router.push(`/plants/${$event.id}`)"/>
+          <button type="submit">搜索</button>
+        </form>
+        <div class="specimen-actions">
+          <RouterLink class="specimen-primary" :to="`/plants/${current.id}`">查看详情</RouterLink>
+          <button class="specimen-next" type="button" @click="nextSpecimen">下一株 <UiIcon name="arrow" :size="20"/></button>
+        </div>
+      </div>
+      <BotanicalImage :key="current.id" class="specimen-photo" :name="current.species" eager sizes="(max-width: 720px) 100vw, 64vw"/>
+    </section>
+
+    <BackendNotice/>
+
+    <section class="specimen-collection" aria-labelledby="collection-title">
+      <header>
+        <h2 id="collection-title">精选植物</h2>
+        <RouterLink class="specimen-next" to="/explore">浏览图鉴 <UiIcon name="arrow" :size="17"/></RouterLink>
+      </header>
+      <div class="specimen-grid">
+        <RouterLink v-for="plant in featured" :key="plant.id" :to="`/plants/${plant.id}`" class="specimen-tile">
+          <BotanicalImage :name="plant.species" :caption="false" sizes="(max-width: 540px) 90vw, 31vw"/>
+          <h3>{{ plant.nameZh }}</h3>
+          <p lang="la">{{ plant.species }}</p>
+        </RouterLink>
+      </div>
+    </section>
+
+    <nav class="specimen-research" aria-label="植物研究入口">
+      <RouterLink to="/knowledge-graph">知识图谱 <UiIcon name="arrow" :size="18"/></RouterLink>
+      <RouterLink to="/workbench">科研工作台 <UiIcon name="arrow" :size="18"/></RouterLink>
+      <RouterLink to="/assistant">AI 助手 <UiIcon name="arrow" :size="18"/></RouterLink>
+    </nav>
+  </main>
+</template>
+
+<style scoped src="../styles/specimen-home.css"></style>

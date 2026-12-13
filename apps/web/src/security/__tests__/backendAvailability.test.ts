@@ -20,7 +20,9 @@ test('connection status distinguishes static deployment, cold or failed upstream
         assert.equal(init?.signal, controller.signal)
         return response
       }
-      assert.equal(await checkBackend(controller.signal), expected)
+      const result = await checkBackend(controller.signal)
+      assert.equal(result.state, expected)
+      if (result.state === 'ready') assert.equal(result.security.loginChallengeMode, 'progressive')
     }
   } finally {
     globalThis.fetch = original

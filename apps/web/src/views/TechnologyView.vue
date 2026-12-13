@@ -4,6 +4,7 @@ import {sourceProfiles,sourceProfile} from '../technology/sources'
 import { RouterLink } from 'vue-router'
 import StatusIndicator from '../components/StatusIndicator.vue'
 import UiIcon from '../components/UiIcon.vue'
+import TechnologyGalaxy from '../components/TechnologyGalaxy.vue'
 import { graphApi, type GraphMeta } from '../graph/api'
 import { assistantApi, type AgentMeta } from '../assistant/api'
 import { workbenchApi, type Overview } from '../workbench/api'
@@ -70,7 +71,7 @@ const modules=[{to:'/explore',icon:'leaf',eyebrow:'01 / CATALOG',title:'植物�
     </section>
 
     <nav class="tech-chapters" aria-label="技术展示章节"><a href="#architecture">系统架构</a><a href="#sources">数据来源</a><a href="#engineering">工程证据</a><a href="#contact">交流与支持</a></nav>
-    <div class="tech-stack-ribbon" aria-label="实际工程技术栈"><span v-for="tech in ['Java 21','Spring Boot 4.1.2','Spring Security','MyBatis Spring Boot 4.1.0','Flyway','MySQL','Vue 3','TypeScript','Vite','ECharts','Cytoscape.js','Docker Compose','Nginx']" :key="tech">{{tech}}</span></div>
+    <div class="tech-stack-ribbon" aria-label="实际工程技术栈"><span v-for="tech in ['Java 21','Spring Boot 4.1.2','Spring Security','MyBatis Spring Boot 4.1.0','Flyway','MySQL','Vue 3','TypeScript','Vite','ECharts','Cytoscape.js','Docker Compose','Nginx','Cloudflare Workers','Render','TiDB']" :key="tech">{{tech}}</span></div>
     <section class="technology-live-strip" aria-label="当前服务运行统计">
       <div class="technology-live-heading"><span class="technology-live-dot"></span><span>实时服务数据</span><small>API · READ ONLY</small></div>
       <div class="technology-live-stat"><small>公开植物目录</small><strong>{{ n(showcase?.counts.publicPlants) }}</strong><span>目录名录，不等于核验物种</span></div>
@@ -81,14 +82,8 @@ const modules=[{to:'/explore',icon:'leaf',eyebrow:'01 / CATALOG',title:'植物�
     </section>
 
     <details class="museum-professional" open id="architecture"><summary>走进技术幕后 · 展开系统架构与完整技术栈</summary><header class="vx-page-header"><div><p class="vx-kicker">01 / SYSTEM ARCHITECTURE</p><h2>技术服务于可复核的数据流程</h2><p>前端负责探索与呈现；后端执行身份、权限和发布规则；数据库保留来源和审核轨迹。</p></div></header>
-    <div class="technology-architecture-flow" aria-label="请求链路"><span>Vue 3</span><i>→</i><span>Nginx</span><i>→</i><span>Spring Boot</span><i>→</i><span>MyBatis</span><i>→</i><span>MySQL</span></div><section class="technology-architecture" aria-label="系统技术架构">
-      <article class="technology-architecture-card technology-architecture-ui"><div class="technology-layer-title"><span>01</span><small>交互与可视化</small></div><div class="technology-stack-main"><UiIcon name="leaf" :size="24"/><div><strong>Vue 3 + TypeScript</strong><small>组件式页面与类型约束</small></div></div><div class="technology-stack-list"><span>Vite 构建</span><span>ECharts 图表</span><span>Cytoscape.js 知识网络</span><span>Pinia · Vue Router</span></div></article>
-      <div class="technology-architecture-connector"><span>HTTPS · REST</span><i>→</i></div>
-      <article class="technology-architecture-card technology-architecture-api"><div class="technology-layer-title"><span>02</span><small>服务与安全边界</small></div><div class="technology-stack-main"><UiIcon name="shield" :size="24"/><div><strong>Java 21 + Spring Boot</strong><small>REST API · 领域服务 · Spring Security</small></div></div><div class="technology-stack-list"><span>会话与 CSRF</span><span>角色访问控制</span><span>MyBatis · Flyway</span><span>Nginx 反向代理</span></div></article>
-      <div class="technology-architecture-connector"><span>受控持久化</span><i>→</i></div>
-      <article class="technology-architecture-card technology-architecture-data"><div class="technology-layer-title"><span>03</span><small>来源与记录</small></div><div class="technology-stack-main"><UiIcon name="database" :size="24"/><div><strong>MySQL</strong><small>Docker Compose 部署环境</small></div></div><div class="technology-stack-list"><span>来源与版本</span><span>候选与证据</span><span>审核事件</span><span>公开视图</span></div></article>
-      <p class="technology-version-note">版本依据：<code>apps/api/pom.xml</code> 与 <code>apps/web/package.json</code>。展示仓库锁定的运行依赖版本，不代表上游最新版本。</p>
-    </section>
+    <TechnologyGalaxy/>
+    <p class="technology-version-note">版本依据为仓库锁定的 <code>apps/api/pom.xml</code> 与 <code>apps/web/package.json</code>。</p>
 
     </details><div class="technology-section-heading"><div><p class="technology-section-kicker">02 / DATA PIPELINES</p><h2>三条独立流水线，共用追溯规则</h2></div><p>当前统计来自展示 API；等待响应时保持空值，不填充演示数字。</p></div>
     <div class="technology-data-flow"><span v-for="(step,index) in ['采集','解析','标准化','来源血缘','领域查询','交互产品']" :key="step"><small>0{{index+1}}</small>{{step}}<UiIcon v-if="index<5" name="arrow" :size="13"/></span></div>

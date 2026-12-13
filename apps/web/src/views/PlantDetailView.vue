@@ -2,6 +2,10 @@
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { workbenchApi,type Plant } from '../workbench/api'
+import { recoverPublicRead, publicReadMessage } from '../api/public-read'
+import { useBackendStore } from '../stores/backend'
+import { showcaseCrops } from '../ui/botanical'
+import BotanicalImage from '../components/BotanicalImage.vue'
 import StateNotice from '../components/StateNotice.vue'
 import ResearchContextBar from '../components/ResearchContextBar.vue'
 import PlantMediaGallery from '../components/PlantMediaGallery.vue'
@@ -12,6 +16,9 @@ import '../styles/plant-detail.css'
 type PlantSourceView={names:{name_text:string;name_role:string;language_tag:string;review_state:string;source_url?:string;source_version?:string;authority_taxon_id?:string;match_method?:string;confidence?:string;queried_at?:string;name_source_sha256?:string;name_source_sheet?:string;name_source_row?:number}[];taxonomy:{id:string;canonical_name:string;taxon_rank:string;identity_state:string}[];records:{id:string;pipeline:string;knowledge_confidence:string|null;normalized_payload:unknown;source_id:string|number;locator:unknown}[];notice:string}
 type PlantRich=Plant&Record<string,unknown>&{morphology?:string|null;distribution?:string|null;familyName?:string|null;genusName?:string|null;author?:string|null}
 const route=useRoute(),plant=ref<PlantRich|null>(null),node=ref<string|null>(null),sources=ref<{sourceId:string|number;displayLabel:string;sha256?:string;licenseState?:string}[]>([]),detail=ref<PlantSourceView|null>(null),notice=ref(''),error=ref(''),sourceError=ref(''),loading=ref(false)
+const backend = useBackendStore()
+const previewCrop = computed(() => route.query.scope === 'admin'
+  ? undefined : showcaseCrops.find(crop => String(crop.id) === route.params.id))
 const context=computed<AgentContext>(()=>({plantId:Number(plant.value?.id||route.params.id),sampleIds:[]}))
 let ctl:AbortController|null=null
 function payload(value:unknown):Record<string,unknown>{if(typeof value==='string'){try{const parsed=JSON.parse(value);return parsed&&typeof parsed==='object'?parsed:{}}catch{return {raw:value}}}return value&&typeof value==='object'?value as Record<string,unknown>:{} }
@@ -28,7 +35,9 @@ async function readJson<T>(path: string, signal: AbortSignal): Promise<T> {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) {
-    throw new Error(`植物资料暂不可用（${response.status}）`)
+    const body = await response.json().catch(() => null)
+    throw Object.assign(new Error(`植物资料暂不可用（${response.status}）`),
+      { status: response.status, code: body?.code })
   }
   return response.json() as Promise<T>
 }
@@ -50,14 +59,16 @@ async function load() {
   const path = `/api/v1/plants/${encodeURIComponent(id)}`
   const admin = route.query.scope === 'admin'
   const active = () => ctl === current && !current.signal.aborted
-  const signal = AbortSignal.any([current.signal, AbortSignal.timeout(25_000)])
+  const attemptSignal = () => AbortSignal.any([current.signal, AbortSignal.timeout(25_000)])
+  const publicRead = <T>(read: () => Promise<T>) => admin ? read()
+    : recoverPublicRead(read, current.signal, backend.recover)
 
-  const catalogue = readJson<PlantRich>(path, signal)
-  const enrichment = workbenchApi.plant(id, admin, signal)
-  const provenance = readJson<PlantSourceView>(`${path}/sources`, signal).then(data => {
+  const catalogue = publicRead(() => readJson<PlantRich>(path, attemptSignal()))
+  const enrichment = publicRead(() => workbenchApi.plant(id, admin, attemptSignal()))
+  const provenance = publicRead(() => readJson<PlantSourceView>(`${path}/sources`, attemptSignal())).then(data => {
     if (active()) detail.value = data
   }, cause => {
-    if (active()) sourceError.value = (cause as Error).message
+    if (active()) sourceError.value = publicReadMessage(cause, '来源资料暂未响应，请稍后重试。')
   })
 
   const base = catalogue.then(record => {
@@ -84,14 +95,22 @@ async function load() {
   loading.value = false
   if (!plant.value) {
     const failure = admin ? researchResult : publicResult
-    error.value = failure.status === 'rejected' ? (failure.reason as Error).message : '植物资料暂不可用。'
+    error.value = publicReadMessage(failure.status === 'rejected' ? failure.reason : null, '植物资料暂时无法读取，请稍后重试。')
   }
+}
+async function retryDetail() {
+  const request = ctl
+  await backend.check()
+  if (request === ctl && !request?.signal.aborted) await load()
 }
 watch([()=>route.params.id,()=>route.query.scope],load);onMounted(load);onUnmounted(()=>ctl?.abort())
 </script>
 
 
-<template><main class="plant-record museum-plant"><div class="plant-record__back"><RouterLink to="/explore">← 回到植物画廊</RouterLink></div><StateNotice v-if="loading" title="正在翻开这株植物的图鉴…"/><StateNotice v-if="error" tone="error" title="这一页暂时无法打开"><p>{{error}}</p><RouterLink to="/explore">回画廊，认识另一株植物 →</RouterLink></StateNotice><template v-if="plant">
+<template><main class="plant-record museum-plant"><div class="plant-record__back"><RouterLink to="/explore">← 回到植物画廊</RouterLink></div><StateNotice v-if="loading" title="正在翻开这株植物的图鉴…"/><StateNotice v-if="error" tone="error" title="这一页暂时无法打开"><p>{{error}}</p><button class="plain-button" type="button" @click="retryDetail">重新读取资料</button> <RouterLink to="/explore">回画廊，认识另一株植物 →</RouterLink></StateNotice><section v-if="!plant && previewCrop && (loading || error)" class="plant-hero" aria-label="精选馆藏预览">
+<div class="plant-hero__image"><BotanicalImage :name="previewCrop.species" eager/></div>
+<div class="plant-hero__copy"><p class="museum-eyebrow">精选馆藏预览</p><h1>{{ previewCrop.nameZh }}</h1><p class="plant-hero__latin">{{ previewCrop.species }}</p><p>授权图像已随站点提供。分类、性状与研究来源将在查询服务连接后显示。</p></div>
+</section><template v-if="plant">
 <section class="plant-hero"><div class="plant-hero__image"><PlantMediaGallery :name="plant.scientificName" :plant-id="Number(plant.id)"/></div><div class="plant-hero__copy"><p class="museum-eyebrow">A PAGE FROM NATURE / 植物图鉴</p><h1>{{plant.nameZh||plant.scientificName}}</h1><p class="plant-hero__latin">{{plant.scientificName}}</p><p class="plant-editorial-intro">{{plant.morphology|| (plant.genusNameLatin?`这份资料以 ${plant.genusNameLatin} 为属名记录。让我们从名字开始，沿着真实的资料，慢慢走近它。`:'一个名字，一份真实的来源。沿着下面的记录，慢慢认识这株植物。')}}</p><p class="plant-quiet-state"><StatusIndicator :state="String(plant.identityState??'')"/><span>名称与属性按各自来源理解</span></p><a class="museum-inline-link" href="#appearance">走近一点，看它的细节 ↓</a></div></section>
 <nav class="plant-record__anchors" aria-label="植物记录分区"><a href="#appearance">看见细节</a><a href="#names">认识名字</a><a href="#relationships">发现联系</a><a href="#sources">知识的来处</a><a href="#research">继续深入</a></nav>
 <section id="appearance" class="plant-chapter"><header><p class="museum-eyebrow">01 / LOOK A LITTLE CLOSER</p><h2>每个细节，<em>都是认识的开始。</em></h2></header><p v-if="!observedTraits.length&&!plant.morphology" class="plant-gentle-empty">这份目录还没有足够的外观描述。你仍可以欣赏授权图像、查看名字的出处；我们不把照片里的印象写成未经支持的科学特征。</p><div v-if="observedTraits.length" class="plant-trait-gallery"><article v-for="trait in observedTraits" :key="trait.key"><small>来源外观记录</small><h3>{{trait.title}}</h3><p>{{trait.value}}</p><RouterLink :to="{path:'/knowledge-graph',query:{nodeId:`candidate:${trait.candidateId}`}}">查看这一条的出处 ↗</RouterLink></article></div><p v-if="plant.morphology" class="plant-quoted-observation">{{plant.morphology}}</p><section v-if="plant.distribution" class="plant-distribution"><h3>资料里，它在哪里？</h3><p>{{plant.distribution}}</p></section><p v-if="observedTraits.length" class="museum-fineprint">特征按来源逐条呈现；资料记载和自动整理不等于人工核验。</p></section>
