@@ -4,6 +4,10 @@ spring:
     hikari:
       maximum-pool-size: 3
       minimum-idle: 0
+      # The verified external JDBC connection can spend 15 seconds connecting.
+      # Let the startup safety gate wait for the pool within a bounded budget.
+      connection-timeout: 20000
+      initialization-fail-timeout: -1
       idle-timeout: 60000
       max-lifetime: 600000
   flyway:

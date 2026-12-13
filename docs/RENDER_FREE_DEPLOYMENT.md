@@ -49,6 +49,10 @@ Set these in server-side settings, never in Vue or Git:
 - Real production Turnstile site key, secret and exact frontend hostname are required by the Blueprint. Register the workers.dev hostname if it is the frontend entry point. Do not substitute official test credentials for production.
 - Use `SPRING_PROFILES_ACTIVE=render,tidb` for the selected TiDB path; keep the default MySQL profile separate. Keep `AGENT_MODEL_ENABLED=false`; do not provide an OpenRouter key.
 
+If startup reports a JDBC connection failure, verify the TiDB Starter instance status and remaining free request and storage quota. Check that its public endpoint is enabled, and, if its IP allowlist is restricted, compare it against the current outbound ranges shown for the Render service. Compare the Render JDBC hostname, port and schema with the TiDB connection dialog and keep `sslMode=VERIFY_IDENTITY`. Use the non-admin public reader when testing connectivity. Keep the spending limit at zero if the deployment must remain free.
+
+The Render profile gives the public pool up to 20 seconds to acquire a connection and leaves connection creation to the pool. With the TiDB profile active, the startup safety gate still waits for a real connection and checks foreign keys, check constraints and read-only grants. This accommodates a slow connection and preserves fail-closed startup for persistent connection failures or unsafe permissions.
+
 Database schema/data preparation and dedicated migration authorization must precede API deployment. Automatic startup migrations are deliberately disabled: a successful health check does not prove that a new empty database has the required schema/data. The dedicated `scripts/tidb/` tools support the tested TiDB path; the original local-Docker provisioning scripts must not be assumed to create remote users.
 
 ## Cloudflare connection (optional configuration)
