@@ -78,4 +78,14 @@ class AgentServiceTest {
   var result=finished(service.start("owner","user:a","介绍银杏。").id());var actual=result.answer().claims().getFirst();assertEquals("CATALOG",actual.category());assertEquals("Ginkgo biloba",actual.fields().get("scientificName"));assertEquals("real-source",actual.sources().getFirst().get("sourceId"));assertTrue(result.answer().summary().contains("银杏"));
  }
 
+
+ @Test void rateLimitedScientificNameQuestionSearchesThePlantInsteadOfAllSources()throws Exception{
+  when(model.configured()).thenReturn(true);
+  when(model.complete(anyList(),anyList(),any())).thenThrow(new OpenAiModelProvider.ProviderException("MODEL_QUOTA_EXHAUSTED"));
+  create();
+  var run=finished(service.start("owner","user:test","请查询向日葵的学名和来源。").id());
+  verify(tools).execute("searchPlants",Map.of("query","向日葵","limit",5));
+  verify(model,times(1)).complete(anyList(),anyList(),any());
+  assertEquals("DEGRADED",run.status());
+ }
 }

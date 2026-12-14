@@ -24,6 +24,7 @@ export function toolState(status:string){
 
 export function modelIssue(code?:string){
  if(!code)return ''
+ if(code==='MODEL_QUOTA_EXHAUSTED')return '远程模型暂时限流（429），本轮已切换到领域检索。'
  if(code.includes('QUOTA'))return '可用额度已用尽，本轮仅展示已取得的公开资料。'
  if(code.includes('BUDGET_STORAGE')||code.includes('UNSETTLED'))return '无法确认模型额度，已暂停远程调用。'
  if(code.includes('COST')||code.includes('PRICE')||code.includes('PRICING')||code.includes('KILL_SWITCH'))return '无法保证零费用，已停止模型调用。'

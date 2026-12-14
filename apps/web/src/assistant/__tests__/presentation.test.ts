@@ -11,6 +11,7 @@ import {modelIssue,toolState} from '../presentation.ts'
 test('distinguishes missing evidence from timeouts and unavailable model budgets',()=>{
  assert.equal(toolState('TOOL_TIMEOUT'),'查询超时')
  assert.notEqual(toolState('INSUFFICIENT_EVIDENCE'),toolState('TOOL_TIMEOUT'))
+ assert.match(modelIssue('MODEL_QUOTA_EXHAUSTED'),/限流（429）/)
  assert.match(modelIssue('MODEL_MINUTE_QUOTA_EXHAUSTED'),/额度/)
  assert.match(modelIssue('MODEL_ZERO_PRICE_POLICY_REJECTED'),/零费用/)
  assert.match(modelIssue('MODEL_TIMEOUT'),/模型响应超时/)
