@@ -16,7 +16,11 @@ const selectedMode=computed(()=>experiences.find(x=>x.id===experience.value)!),r
 const cards=computed(()=>{const seen=new Set<number>();return (run.value?.answer?.claims??[]).flatMap(e=>{const p=plantIdentity(e);if(!p||seen.has(p.id))return [];seen.add(p.id);return [{...p,evidence:e}]})})
 const suggestions=computed(()=>nextQuestions(run.value?.answer?.claims.find(e=>plantIdentity(e)!==null)))
 let stopped=false,generation=0,controller:AbortController|null=null
-onMounted(async()=>{if(typeof route.query.question==='string')question.value=route.query.question.slice(0,1500);try{meta.value=await assistantApi.meta()}catch(e){error.value=(e as Error).message}})
+const prompts=computed(()=>context.value?.pointIds?.length
+ ?['核对所选测量的单位、计量基础和来源。','这些记录能直接比较吗？请说明理由。']
+ :context.value?.sampleIds.length?['列出所选样本的测量与来源。','这些样本有明确的物种归属吗？']
+ :context.value?.plantId?['查询当前植物的资料和来源。','当前植物有哪些已关联的研究样本？']:selectedMode.value.examples)
+onMounted(async()=>{if(context.value?.sampleIds.length||route.query.from==='workbench')experience.value='RESEARCH';if(typeof route.query.question==='string')question.value=route.query.question.slice(0,1500);try{meta.value=await assistantApi.meta()}catch(e){error.value=(e as Error).message}})
 onUnmounted(()=>{stopped=true;generation++;controller?.abort();if(run.value&&!terminal(run.value.status))void assistantApi.cancel(run.value.id).catch(()=>{})})
 async function ask(text=question.value){
  const q=text.trim();if(!q||busy.value)return;if(contextError.value){error.value=contextError.value;return}
@@ -51,6 +55,12 @@ function follow(text:string){question.value=text;void ask(text)}
   <section v-if="run" class="agent-answer" aria-label="本轮探索结果">
    <div class="agent-question"><small>你的好奇</small><h2>{{run.question}}</h2></div>
    <div class="agent-answer-body"><div class="agent-answer-heading"><span class="agent-signature">植</span><b>植序的探索笔记</b><span aria-live="polite">{{busy?'正在探索…':run.status==='CANCELLED'?'已取消':run.status==='TIMED_OUT'?'已超时':'本轮探索结束'}}</span></div>
+   <section v-if="context?.pointIds?.length&&run.answer" class="assistant-context">
+     <b>工作台测量核对</b>
+     <p v-for="item in run.answer.claims" :key="item.id">样本 {{String(item.fields.sampleId??'').slice(-8)}} · {{item.label}} · {{item.fields.value??'缺失'}} {{item.fields.unit}} · {{item.fields.basis||'基础未提供'}}</p>
+     <p v-if="run.answer.claims.length">{{run.trace[0]?.message}}</p>
+     <p>独立样本不能直接归属到某种植物。</p>
+   </section>
    <p class="agent-answer-text">{{run.answer?.summary||'正在查询允许公开的植物资料。只有真实返回的记录会成为回答依据。'}}</p>
    <p v-if="run.mode==='SEARCH_FALLBACK'" class="agent-subtle">本轮使用领域检索，未调用远程模型。</p>
    <p v-if="modelIssue(run.errorCode)" class="agent-subtle" role="status">{{modelIssue(run.errorCode)}}</p>
@@ -65,7 +75,7 @@ function follow(text:string){question.value=text;void ask(text)}
    <div v-if="!busy&&run.answer" class="agent-followups"><span>沿着好奇继续</span><button v-for="q in suggestions" :key="q" @click="follow(q)">{{q}} ↗</button></div>
    </div>
   </section>
-  <section v-else class="agent-invitation"><p>不必知道专业术语。</p><h2>你想先认识哪一片叶子？</h2><div><button v-for="q in selectedMode.examples" :key="q" :disabled="busy" @click="question=q">{{q}} <span>↗</span></button></div><small>资料不足时，我们会告诉你缺少什么。</small></section>
+  <section v-else class="agent-invitation"><h2>{{context?'想核对哪些研究资料？':'你想先认识哪一片叶子？'}}</h2><div><button v-for="q in prompts" :key="q" :disabled="busy" @click="question=q">{{q}} <span>↗</span></button></div><small>资料不足时，我们会告诉你缺少什么。</small></section>
  </section>
  <form class="agent-input-dock" @submit.prevent="ask()"><label for="botanical-question">{{busy?'正在沿着资料寻找答案':'写下你的好奇'}}</label><textarea id="botanical-question" v-model="question" rows="3" maxlength="1500" :disabled="busy" placeholder="例如：介绍银杏，或看看它的资料来自哪里。" @keydown.ctrl.enter.prevent="ask()" @keydown.meta.enter.prevent="ask()"></textarea><div><small>公开证据优先 · 不会自动批准科学候选</small><button v-if="busy" type="button" class="plain-button" :disabled="!run" @click="cancel">停止探索</button><button v-else type="button" class="plain-button" @click="clear">清空会话</button><button type="submit" class="search-button" :disabled="busy||!question.trim()">{{busy?'探索中…':'开始探索 ↗'}}</button></div></form>
 </main>

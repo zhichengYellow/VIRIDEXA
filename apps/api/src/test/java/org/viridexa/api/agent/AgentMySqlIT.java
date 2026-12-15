@@ -104,6 +104,27 @@ class AgentMySqlIT {
         Map<?,?> answer=(Map<?,?>)run.get("answer");List<?> claims=(List<?>)answer.get("claims");assertTrue(claims.stream().anyMatch(v->sourceNode.equals(((Map<?,?>)v).get("id"))));assertTrue(claims.stream().anyMatch(v->edge.equals(((Map<?,?>)v).get("id"))));assertTrue(claims.stream().noneMatch(v->"PUBLISHED".equals(((Map<?,?>)v).get("category"))&&((Map<?,?>)v).get("fields") instanceof Map<?,?> f&&f.containsKey("value")));
         verify(model,times(2)).complete(anyList(),anyList(),any());
     }
+    @Test void workbenchContextRequiresExactVisibleMeasurementAndSamplePair()throws Exception{
+        String oil=scalar("SELECT candidate_id FROM scientific_lipid_observation WHERE kind='OIL_CONTENT' ORDER BY candidate_id LIMIT 1");
+        String sample=scalar("SELECT sample_id FROM scientific_lipid_observation WHERE candidate_id='"+oil+"'");
+        var c=member();
+        String body="""
+          {"question":"核对测量","experience":"RESEARCH","context":{"sampleIds":["sample:%s"],"pointIds":["candidate:%s"]}}
+          """.formatted(sample,oil);
+        assertEquals(404,post(c,"/api/v1/agent/runs",body,true).statusCode());
+        sql("UPDATE scientific_source_version SET license_state='PERMITTED'");
+        var decision=post(admin(),"/api/v1/admin/science/candidates/"+oil+"/decisions","""
+          {"action":"APPROVED","expectedVersion":0,"rationale":"Isolated technical fixture only; no human scientific review","requestId":"%s"}
+          """.formatted(UUID.randomUUID()),true);
+        assertEquals(200,decision.statusCode());
+        var started=post(c,"/api/v1/agent/runs",body,true);
+        assertEquals(202,started.statusCode(),started.body());
+        var result=await(c,(String)object(started.body()).get("id"));
+        var claims=(List<?>)((Map<?,?>)result.get("answer")).get("claims");
+        assertEquals(1,claims.size(),result.toString());
+        assertEquals(oil,((Map<?,?>)claims.getFirst()).get("id"));
+        assertEquals(404,post(c,"/api/v1/agent/runs",body.replace(oil,"0".repeat(64)),true).statusCode());
+    }
     @Test void currentReadRemovesARealMeasurementAfterTechnicalRevocation()throws Exception{
         String candidate=scalar("SELECT o.candidate_id FROM scientific_lipid_observation o WHERE o.kind='OIL_CONTENT' ORDER BY o.candidate_id LIMIT 1");
         String sample=scalar("SELECT sample_id FROM scientific_lipid_observation WHERE candidate_id='"+candidate+"'");

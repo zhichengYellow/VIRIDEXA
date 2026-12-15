@@ -16,4 +16,15 @@ class WorkbenchBoundaryTest {
  @Test void publicAgentNeverAcceptsCourseOrHiddenSampleContexts(){assertThrows(ResponseStatusException.class,()->service.validateAgentContext(new AgentContext(null,List.of("course-sample:1"),null,null,null)));assertThrows(ResponseStatusException.class,()->service.validateAgentContext(new AgentContext(null,List.of("sample:"+"a".repeat(64)),null,null,null)));verify(repo).visibleSample("sample:"+"a".repeat(64));}
  @Test void transcriptionMetadataIsNotAnAssayMethodAndMissingIsNotZero(){var row=new HashMap<String,Object>();row.put("id","course-measurement:1");row.put("sample_id","course-sample:1");row.put("method","visual_cell_check_from_300dpi_page_render");row.put("raw_value","not reported");row.put("normalized_payload",Map.of("paper",Map.of("method","GC-MS; peak-area normalization")));when(repo.points(eq(true),anyList(),isNull(),eq(""),eq(61))).thenReturn(List.of(row));var p=service.adminPoints(List.of("course-sample:1"),null,60,null).items().getFirst();assertNull(p.method());assertNull(p.value());assertEquals("not reported",p.rawValue());assertTrue(p.locator().containsKey("transcription_method"));assertEquals("GC-MS; peak-area normalization",p.locator().get("source_method_note"));assertEquals("PAPER_LEVEL_NOT_A_MEASUREMENT_METHOD",p.locator().get("method_scope"));}
  @Test void unlinkedIdentityDoesNotInheritAPlantFromText(){var row=new HashMap<String,Object>();row.put("id","sample:"+"a".repeat(64));row.put("label","Plantus textualis");row.put("identity_state","UNLINKED");when(repo.samples(eq(true),any(),eq(""),eq(21))).thenReturn(List.of(row));var s=service.adminSamples(new WorkbenchRepository.Filters(null,null,null,null,null,null,null),20,null).items().getFirst();assertNull(s.plantId());assertNull(s.taxonId());assertEquals("UNLINKED",s.identityState());}
+
+ @Test void assistantSelectionRejectsPrivateWrongSampleAndMissingPoints(){
+  var samples=List.of("sample:"+"a".repeat(64));
+  var id="candidate:"+"b".repeat(64);
+  assertThrows(ResponseStatusException.class,()->service.selectedPublicPoints(samples,List.of("course-measurement:1")));
+  assertThrows(ResponseStatusException.class,()->service.selectedPublicPoints(samples,List.of(id,id)));
+  verifyNoInteractions(repo);
+  assertThrows(ResponseStatusException.class,()->service.selectedPublicPoints(samples,List.of(id)));
+  when(repo.points(false,samples,null,"",1,List.of(id))).thenReturn(List.of(Map.of("id",id,"sample_id","sample:"+"d".repeat(64))));
+  assertThrows(ResponseStatusException.class,()->service.selectedPublicPoints(samples,List.of(id)));
+ }
 }

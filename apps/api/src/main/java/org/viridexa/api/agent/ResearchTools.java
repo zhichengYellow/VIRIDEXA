@@ -84,6 +84,25 @@ public class ResearchTools {
   }
   return bounded(result,limit);
  }
+ // Reserved for server-validated selections. The model schema remains unchanged.
+ ToolOutput selectedMeasurements(List<String> samples,List<String> ids){
+  var points=workbench.selectedPublicPoints(samples,ids);
+  var records=new ArrayList<Evidence>();
+  for(var p:points){
+   var fields=new LinkedHashMap<String,Object>();
+   put(fields,"sampleId",p.sampleId());put(fields,"kind",p.kind());put(fields,"analyte",p.analyte());
+   put(fields,"unit",p.unit());put(fields,"basis",p.basis());put(fields,"value",p.value());put(fields,"identityState",p.identityState());
+   String key=p.id().substring(10);
+   records.add(ev(key,Objects.requireNonNullElse(p.analyte(),p.kind()),category(p.publicationState()),p.knowledgeConfidence(),
+     p.publicationState(),fields,sources(p.sourceId(),p.locator()),"/api/v1/science/lineage/"+key,p.knowledgeConfidence()));
+  }
+  if(points.size()==1)return ok(records);
+  var result=workbench.comparePublicSelection(points);
+  boolean comparable=Set.of("DIRECT","CONVERTIBLE").contains(result.conclusion());
+  String reason=result.checks().stream().filter(c->!"PASS".equals(c.status())).map(c->c.reason()).distinct().limit(4)
+    .reduce((a,b)->a+"；"+b).orElse(result.notice());
+  return new ToolOutput(comparable?"COMPARABLE":"NOT_COMPARABLE",reason,records.size(),records);
+ }
  private ToolOutput compareWorkbench(Map<String,Object>a){
   only(a,"sampleIds","kind","basis","unit","analyte");
   if(!(a.get("sampleIds") instanceof List<?> ids)||ids.size()<2||ids.size()>4||new HashSet<>(ids).size()!=ids.size())throw invalid("选择2–4个不同样本");

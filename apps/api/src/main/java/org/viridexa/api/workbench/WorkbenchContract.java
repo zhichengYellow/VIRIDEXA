@@ -15,5 +15,9 @@ public final class WorkbenchContract {
  public record Converted(String pointId,BigDecimal originalValue,String originalUnit,BigDecimal value,String unit,String rule){}
  public record Comparison(String conclusion,List<CheckItem> checks,List<Converted> values,boolean scientificConclusion,String notice){}
  public record Selection(List<String> pointIds){}
- public record AgentContext(Long plantId,List<String> sampleIds,String sourceId,String kind,String plantPart){}
+ public record AgentContext(Long plantId,List<String> sampleIds,String sourceId,String kind,String plantPart,List<String> pointIds){
+  public AgentContext(Long plantId,List<String> sampleIds,String sourceId,String kind,String plantPart){
+   this(plantId,sampleIds,sourceId,kind,plantPart,null);
+  }
+ }
 }

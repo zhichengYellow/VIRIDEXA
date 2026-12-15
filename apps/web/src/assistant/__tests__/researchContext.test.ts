@@ -15,3 +15,10 @@ test('links omit filters when there is no corresponding context',()=>{
  assert.deepEqual(links.workbench,{path:'/workbench',query:{}})
  assert.deepEqual(links.graph,{path:'/knowledge-graph',query:{}})
 })
+test('an independent measurement returns to the selected records and graph node',()=>{
+ const point='candidate:'+'c'.repeat(64),sample='sample:'+'a'.repeat(64)
+ const links=researchContextLinks({pointIds:[point],sampleIds:[sample]})
+ assert.equal(links.graph.query.nodeId,point)
+ assert.equal(links.workbench.query.pointIds,point)
+ assert.equal(researchContextLinks({sampleIds:[sample]}).graph.query.nodeId,sample)
+})

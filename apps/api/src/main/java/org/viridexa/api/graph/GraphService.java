@@ -62,10 +62,16 @@ public class GraphService {
   // This avoids a LIKE scan over all graph projections and retains catalog permissions.
   if(!last.startsWith("source:")){
    long afterId=last.startsWith("plant:")?Long.parseLong(last.substring(6)):0;
-   for(var p:plants.searchAfter(q,size+1,afterId).items()){
+   var catalog=plants.searchAfter(q,size+1,afterId).items();
+   var hashes=catalog.stream().map(p->p.sourcePdfSha256()).filter(Objects::nonNull).distinct().toList();
+   var byHash=new HashMap<String,List<SourceReference>>();
+   if(!hashes.isEmpty()){
+    var sql="SELECT id AS source_id,SUBSTRING_INDEX(dataset,'/',-1) AS label,sha256,version_label,license_state FROM scientific_source_version WHERE sha256 IN ("+String.join(",",Collections.nCopies(hashes.size(),"?"))+") ORDER BY id";
+    for(var row:jdbc.queryForList(sql,hashes.toArray()))byHash.putIfAbsent(text(row,"sha256"),joinedSource(row));
+   }
+   for(var p:catalog){
     var attrs=new LinkedHashMap<String,Object>();if(p.nameZh()!=null)attrs.put("nameZh",p.nameZh());if(p.scientificName()!=null)attrs.put("scientificName",p.scientificName());
-    var refs=new ArrayList<SourceReference>();
-    if(p.sourcePdfSha256()!=null)for(var row:jdbc.queryForList("SELECT id AS source_id FROM scientific_source_version WHERE sha256=? ORDER BY id LIMIT 1",p.sourcePdfSha256()))refs.addAll(references(row));
+    var refs=byHash.getOrDefault(p.sourcePdfSha256(),List.of());
     result.add(new Node("plant:"+p.id(),"PLANT",p.scientificName(),"SOURCE_REPORTED","METADATA_ONLY",refs,attrs));
    }
   }
@@ -95,9 +101,9 @@ public class GraphService {
    var attrs=new LinkedHashMap<String,Object>();attrs.put("role",row.get("name_role"));attrs.put("language",row.get("language_tag"));attrs.put("reviewState",row.get("review_state"));
    return new Node(id,"NAME",text(row,"name_text"),"SOURCE_REPORTED",visible&&"METADATA_ONLY".equals(parent.publicationState())?"METADATA_ONLY":"CANDIDATE",references(row),attrs);
   }else if(prefix.equals("plant")){
-   rows=jdbc.queryForList("SELECT CONCAT('plant:',p.id) AS id,'PLANT' AS node_type,COALESCE(t.canonical_name,CONCAT('Plant ',p.id)) AS display_label,'SOURCE_REPORTED' AS verification_state,IF(p.is_public=1,'METADATA_ONLY','CANDIDATE') AS publication_state,p.source_id,p.locator,JSON_OBJECT('reviewState',p.review_state,'visibilityState',p.visibility_state) AS attributes FROM graph_catalog p LEFT JOIN taxon t ON t.id=p.taxon_id WHERE p.id=?"+(admin?"":" AND p.is_public=1"),Long.parseLong(key));
+   rows=jdbc.queryForList("SELECT CONCAT('plant:',p.id) AS id,'PLANT' AS node_type,COALESCE(t.canonical_name,CONCAT('Plant ',p.id)) AS display_label,'SOURCE_REPORTED' AS verification_state,IF(p.is_public=1,'METADATA_ONLY','CANDIDATE') AS publication_state,p.source_id,p.locator,JSON_OBJECT('reviewState',p.review_state,'visibilityState',p.visibility_state) AS attributes,SUBSTRING_INDEX(s.dataset,'/',-1) AS label,s.sha256,s.version_label,s.license_state FROM graph_catalog p LEFT JOIN taxon t ON t.id=p.taxon_id LEFT JOIN scientific_source_version s ON s.id=p.source_id WHERE p.id=?"+(admin?"":" AND p.is_public=1"),Long.parseLong(key));
   }else if(prefix.equals("taxon")){
-   rows=jdbc.queryForList("SELECT CONCAT('taxon:',t.id) AS id,'TAXON' AS node_type,t.canonical_name AS display_label,'SOURCE_REPORTED' AS verification_state,IF(t.is_public=1,'METADATA_ONLY','CANDIDATE') AS publication_state,t.source_id,t.locator,JSON_OBJECT('rank',t.taxon_rank,'identityState',t.identity_state) AS attributes FROM graph_taxon t WHERE t.id=?"+(admin?"":" AND t.is_public=1"),Long.parseLong(key));
+   rows=jdbc.queryForList("SELECT CONCAT('taxon:',t.id) AS id,'TAXON' AS node_type,t.canonical_name AS display_label,'SOURCE_REPORTED' AS verification_state,IF(t.is_public=1,'METADATA_ONLY','CANDIDATE') AS publication_state,t.source_id,t.locator,JSON_OBJECT('rank',t.taxon_rank,'identityState',t.identity_state) AS attributes,SUBSTRING_INDEX(s.dataset,'/',-1) AS label,s.sha256,s.version_label,s.license_state FROM graph_taxon t LEFT JOIN scientific_source_version s ON s.id=t.source_id WHERE t.id=?"+(admin?"":" AND t.is_public=1"),Long.parseLong(key));
   }else if(prefix.equals("sample")){
    String visible="EXISTS(SELECT 1 FROM scientific_lipid_observation o JOIN public_source_record f ON f.id=o.candidate_id WHERE o.sample_id=sm.id)";
    rows=jdbc.queryForList("SELECT CONCAT('sample:',sm.id) AS id,'SAMPLE' AS node_type,CONCAT(sm.study_key,' / ',sm.sample_key) AS display_label,'SOURCE_REPORTED' AS verification_state,IF("+visible+",'SOURCE_PUBLIC','CANDIDATE') AS publication_state,sm.source_id,JSON_OBJECT() AS locator,JSON_OBJECT('studyId',sm.study_key,'sampleKey',sm.sample_key,'linkageState',sm.linkage_state) AS attributes FROM scientific_sample sm WHERE sm.id=?"+(admin?"":" AND "+visible),key);
@@ -345,13 +351,78 @@ SELECT CONCAT('ss:',s.id),CONCAT('sample:',s.id),CONCAT('source:',s.source_id),'
    rows=merged.stream().sorted(Comparator.comparing(r->text(r,"id"))).limit(size+1L).toList();
   }else rows=jdbc.queryForList("SELECT * FROM ("+base+") ge WHERE id>?"+scope(admin)+where+" ORDER BY id LIMIT ?",args.toArray());
   boolean more=rows.size()>size;var edges=new ArrayList<Edge>();var nodes=new LinkedHashMap<String,Node>();nodes.put(id,center);
-  for(var row:rows.stream().limit(size).toList()){
+  var pageRows=rows.stream().limit(size).toList();
+  var batch=!admin&&prefix.equals("plant")?plantTargets(id,pageRows):Map.<String,Node>of();
+  for(var row:pageRows){
    String from=text(row,"from_id"),to=text(row,"to_id");
-   // The node boundary is checked as well as edge visibility. No hidden endpoint is returned.
-   for(String endpoint:List.of(from,to))if(!nodes.containsKey(endpoint))nodes.put(endpoint,detail(admin,endpoint));
-   edges.add(new Edge(text(row,"id"),from,to,text(row,"relation_type"),text(row,"display_label"),text(row,"verification_state"),text(row,"publication_state"),references(row)));
+   for(String endpoint:List.of(from,to))if(!nodes.containsKey(endpoint)){
+    Node target=batch.get(endpoint);
+    nodes.put(endpoint,target!=null?target:detail(admin,endpoint));
+   }
+   Node target=batch.get(to);
+   // Name assertions override the catalog citation. Otherwise preserve the edge's own locator.
+   var refs=!admin&&prefix.equals("plant")&&text(row,"id").startsWith("pi:")?center.sourceReference():target!=null&&(to.startsWith("candidate:")||target.sourceReference().stream().anyMatch(r->r.sourceId().startsWith("file:")))
+     ?target.sourceReference():references(row);
+   edges.add(new Edge(text(row,"id"),from,to,text(row,"relation_type"),text(row,"display_label"),text(row,"verification_state"),text(row,"publication_state"),refs));
   }
   return new Page(new ArrayList<>(nodes.values()),edges,id,more?cursor(context,text(rows.get(size-1),"id")):null,more,41,40,view(admin),NOTICE);
+ }
+ // Only hydrate this authorized page. No application cache crosses visibility changes.
+ private Map<String,Node> plantTargets(String plant,List<Map<String,Object>> edges){
+  var targets=new HashMap<String,Node>();
+  var names=new ArrayList<Object>();names.add(Long.parseLong(plant.substring(6)));
+  var ids=new ArrayList<String>();
+  for(var edge:edges){
+   String id=text(edge,"to_id");
+   if(id.startsWith("pname:"))names.add(Long.parseLong(id.substring(6)));
+   if(id.startsWith("candidate:"))ids.add(id.substring(10));
+  }
+  if(names.size()>1){
+   var rows=jdbc.queryForList("""
+    SELECT n.id,n.name_text,n.name_role,n.language_tag,n.review_state,e.locator,
+      s.id AS source_id,SUBSTRING_INDEX(s.dataset,'/',-1) AS label,s.sha256,s.version_label,s.license_state,
+      a.id AS asset_id,SUBSTRING_INDEX(a.relative_path,'/',-1) AS asset_name,a.sha256 AS asset_hash,
+      b.source_version,b.id AS assertion_id
+    FROM plant_name n LEFT JOIN evidence e ON e.id=n.evidence_id
+    LEFT JOIN source_asset a ON a.id=e.source_asset_id
+    LEFT JOIN scientific_source_version s ON s.sha256=a.sha256
+    LEFT JOIN botanical_name_assertion b ON b.plant_name_id=n.id
+    WHERE n.plant_id=? AND n.review_state IN ('APPROVED','VERIFIED_FROM_PRINTED_HEADING','SOURCE_REPORTED')
+      AND n.id IN ("""+String.join(",",Collections.nCopies(names.size()-1,"?"))+") ORDER BY n.id,b.id",names.toArray());
+   var grouped=new LinkedHashMap<String,List<Map<String,Object>>>();
+   for(var row:rows)grouped.computeIfAbsent("pname:"+row.get("id"),k->new ArrayList<>()).add(row);
+   grouped.forEach((id,group)->{
+    var row=group.getFirst();var attrs=new LinkedHashMap<String,Object>();
+    attrs.put("role",row.get("name_role"));attrs.put("language",row.get("language_tag"));attrs.put("reviewState",row.get("review_state"));
+    var refs=row.get("assertion_id")!=null&&row.get("asset_id")!=null
+      ?group.stream().limit(6).map(r->new SourceReference("file:"+r.get("asset_id"),text(r,"asset_name"),text(r,"asset_hash"),safeVersion(text(r,"source_version")),"UNKNOWN",safeLocator(r.get("locator")))).toList()
+      :joinedSource(row);
+    targets.put(id,new Node(id,"NAME",text(row,"name_text"),"SOURCE_REPORTED","METADATA_ONLY",refs,attrs));
+   });
+  }
+  if(!ids.isEmpty()){
+   var rows=jdbc.queryForList("""
+    SELECT c.id,c.pipeline,c.normalization_state,c.graph_state,c.publication_state,c.source_id,c.locator,
+      f.normalized_payload,JSON_UNQUOTE(JSON_EXTRACT(f.normalized_payload,'$.scientific_name')) AS display_label,
+      SUBSTRING_INDEX(s.dataset,'/',-1) AS label,s.sha256,s.version_label,s.license_state
+    FROM graph_candidate c JOIN public_source_record f ON f.id=c.id
+    LEFT JOIN scientific_source_version s ON s.id=c.source_id
+    WHERE c.publication_state IN ('SOURCE_PUBLIC','PUBLISHED') AND c.pipeline<>'LIPID'
+      AND c.id IN ("""+String.join(",",Collections.nCopies(ids.size(),"?"))+")",ids.toArray());
+   for(var row:rows){
+    String id="candidate:"+row.get("id");
+    var attrs=new LinkedHashMap<String,Object>();attrs.put("pipeline",row.get("pipeline"));
+    attrs.put("normalizationState",row.get("normalization_state"));
+    attrs.put("normalizedValue",PublicScientificData.payload(text(row,"normalized_payload")));
+    targets.put(id,new Node(id,text(row,"pipeline"),text(row,"display_label"),text(row,"graph_state"),text(row,"publication_state"),joinedSource(row),attrs));
+   }
+  }
+  return targets;
+ }
+ private static List<SourceReference> joinedSource(Map<String,Object> row){
+  if(row.get("sha256")==null)return List.of();
+  return List.of(new SourceReference(text(row,"source_id"),text(row,"label"),text(row,"sha256"),
+    safeVersion(text(row,"version_label")),text(row,"license_state"),safeLocator(row.get("locator"))));
  }
  @org.springframework.transaction.annotation.Transactional(readOnly=true,timeout=35)
  public Meta meta(){return cachedMeta(false);}
@@ -406,6 +477,7 @@ SELECT CONCAT('ss:',s.id),CONCAT('sample:',s.id),CONCAT('source:',s.source_id),'
    if(!names.isEmpty())return names.stream().map(n->new SourceReference("file:"+n.get("asset_id"),text(n,"label"),text(n,"sha256"),safeVersion(text(n,"source_version")),"UNKNOWN",safeLocator(n.get("locator")))).toList();
   }
   String source=text(row,"source_id");if(source==null)return List.of();
+  if(row.containsKey("version_label")&&row.containsKey("sha256")&&!source.startsWith("file:"))return joinedSource(row);
   if(source.startsWith("file:"))return fileReference(source,safeLocator(row.get("locator")));
   var sources=jdbc.queryForList("SELECT id,SUBSTRING_INDEX(dataset,'/',-1) AS label,sha256,version_label,license_state FROM scientific_source_version WHERE id=?",source);
   return sources.stream().map(s->new SourceReference(text(s,"id"),text(s,"label"),text(s,"sha256"),safeVersion(text(s,"version_label")),text(s,"license_state"),safeLocator(row.get("locator")))).toList();

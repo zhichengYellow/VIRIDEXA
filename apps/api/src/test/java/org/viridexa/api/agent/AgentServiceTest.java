@@ -88,4 +88,17 @@ class AgentServiceTest {
   verify(model,times(1)).complete(anyList(),anyList(),any());
   assertEquals("DEGRADED",run.status());
  }
+
+ @Test void exactWorkbenchSelectionUsesServerComparisonWithoutSearchingOtherSamples()throws Exception{
+  var samples=List.of("sample:"+"a".repeat(64));
+  var ids=List.of("candidate:"+"b".repeat(64),"candidate:"+"c".repeat(64));
+  when(tools.selectedMeasurements(samples,ids)).thenReturn(new ToolOutput("NOT_COMPARABLE","计量基础不同",1,List.of(evidence)));
+  create();
+  var v=finished(service.start("owner","user:points","这些测量可以比较吗",Map.of("sampleIds",samples,"pointIds",ids)).id());
+  verify(tools).selectedMeasurements(samples,ids);
+  verify(tools,never()).execute(anyString(),anyMap());
+  assertTrue(v.answer().limitations().contains("计量基础不同"));
+  assertEquals("compareOilMeasurements",v.trace().getFirst().tool());
+  assertEquals(0,v.usage().modelCalls());
+ }
 }
