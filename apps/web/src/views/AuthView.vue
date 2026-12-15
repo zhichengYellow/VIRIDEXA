@@ -5,6 +5,7 @@ import { useAccount } from '../stores/account'
 import { useBackendStore } from '../stores/backend'
 import { passwordIssue, safeReturnPath } from '../account/rules'
 import TurnstileChallenge from '../components/TurnstileChallenge.vue'
+import UiIcon from '../components/UiIcon.vue'
 import { AccountError } from '../account/api'
 
 const route = useRoute(), router = useRouter(), account = useAccount(), backend = useBackendStore()
@@ -194,6 +195,15 @@ onUnmounted(() => {
           <input v-model="form.confirm" :type="showPassword ? 'text' : 'password'" autocomplete="new-password"
             required maxlength="200" :disabled="locked">
         </label>
+        <div v-if="security?.turnstileEnabled && security.turnstileMode !== 'disabled'"
+          class="auth-protection" role="status">
+          <UiIcon name="shield" :size="21"/>
+          <div>
+            <strong>Cloudflare Turnstile</strong>
+            <span>{{ security.turnstileMode === 'test' ? '测试模式' : '人机验证已启用' }}</span>
+            <p v-if="!challengeShown">{{ registering ? '提交注册信息后验证，通过后自动继续。' : '仅在登录存在风险时要求验证。' }}</p>
+          </div>
+        </div>
         <TurnstileChallenge v-if="challengeShown && security?.turnstileEnabled" :site-key="security.siteKey"
           :action="registering ? 'register' : 'login'"
           @token="verified" @error="challengeFailed"/>
@@ -220,6 +230,11 @@ onUnmounted(() => {
 .auth-entry section { width: min(100%, 25rem); margin-inline: auto; }
 .auth-entry h1 { font: 650 clamp(2.4rem, 6vw, 3.5rem)/1.1 'Songti SC', serif; margin: 0 0 1.25rem; }
 .auth-entry form { display: grid; gap: 1rem; margin-top: 1.4rem; }
+.auth-protection { display: flex; align-items: flex-start; gap: .55rem; padding: .7rem .8rem; background: #e9eee2; color: #28482e; font: 400 .875rem/1.55 system-ui, sans-serif; }
+.auth-protection svg { flex: none; }
+.auth-protection strong { margin-right: .55rem; font-weight: 650; }
+.auth-protection span { display: inline-block; font-size: .8rem; }
+.auth-protection p { margin: .15rem 0 0; color: #425740; }
 .auth-entry label { display: block; font-weight: 600; }
 .auth-entry input {
   display: block;
