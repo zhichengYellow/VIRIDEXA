@@ -1,0 +1,57 @@
+{
+  "colSha256": "d566a32862eda72fdc4b48cb236e5b9e9322ae5b775be7ff9d7980761a705257",
+  "wfoSha256": "75f1ad1f371978c9e46f3044152c07ed276fe57be9fb9a15b3621b19cf231987",
+  "wfoVersion": "2026-06",
+  "entries": [
+    {
+      "id": 26923,
+      "species": "Helianthus annuus",
+      "name": "向日葵",
+      "code": "T20171000103361",
+      "sheet": "COL 中国2022",
+      "row": 137259,
+      "wfo": "wfo-0000088131",
+      "author": "L."
+    },
+    {
+      "id": 38947,
+      "species": "Oryza sativa",
+      "name": "稻",
+      "code": "T20171000041140",
+      "sheet": "COL 中国2022",
+      "row": 117433,
+      "wfo": "wfo-0000882438",
+      "author": "L."
+    },
+    {
+      "id": 60611,
+      "species": "Zea mays",
+      "name": "玉蜀黍",
+      "code": "T20171000043209",
+      "sheet": "COL 中国2022",
+      "row": 118035,
+      "wfo": "wfo-0000907754",
+      "author": "L."
+    },
+    {
+      "id": 8064,
+      "species": "Brassica napus",
+      "name": "欧洲油菜",
+      "code": "T20171000069547",
+      "sheet": "COL 中国2022",
+      "row": 126227,
+      "wfo": "wfo-0000571271",
+      "author": "L."
+    },
+    {
+      "id": 9445,
+      "species": "Camellia oleifera",
+      "name": "油茶",
+      "code": "T20171000078675",
+      "sheet": "COL 中国2022",
+      "row": 128960,
+      "wfo": "wfo-0000582552",
+      "author": "C.Abel"
+    }
+  ]
+}

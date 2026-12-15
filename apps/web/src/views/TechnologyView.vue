@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CropEvidence from '../components/CropEvidence.vue'
 import { computed, onMounted, ref } from 'vue'
 import {sourceProfiles,sourceProfile} from '../technology/sources'
 import { RouterLink } from 'vue-router'
@@ -55,6 +56,7 @@ const modules=[{to:'/explore',icon:'leaf',eyebrow:'01 / CATALOG',title:'植物�
         <p class="technology-stack-eyebrow">BEHIND THE LEAVES / 植序幕后</p><h1>每一条知识，<br><em>都有根。</em></h1>
         <p class="technology-lead">植物资料来自哪里？我们保留资料的出处，将名称与观察整理成可以探索的线索。你可以沿着一条知识，回到它的来源。</p>
         <div class="technology-hero-actions">
+          <a class="technology-secondary-link" href="#crop-evidence">五种作物来源核对 ↓</a>
           <RouterLink class="technology-primary-link" to="/explore"><UiIcon name="leaf" :size="16" />浏览植物目录<UiIcon name="arrow" :size="15" /></RouterLink>
           <RouterLink class="technology-secondary-link" to="/knowledge-graph"><UiIcon name="network" :size="16" />探索知识网络</RouterLink>
         </div>
@@ -81,6 +83,7 @@ const modules=[{to:'/explore',icon:'leaf',eyebrow:'01 / CATALOG',title:'植物�
       <p class="technology-live-status">{{ showcaseStatus }}<span v-if="showcase?.counts"> · {{ n(showcase.counts.held) }} 条暂缓 · {{ n(showcase.counts.unknownLicenses) }} 项许可未知</span></p>
     </section>
 
+    <CropEvidence/>
     <details class="museum-professional" open id="architecture"><summary>走进技术幕后 · 展开系统架构与完整技术栈</summary><header class="vx-page-header"><div><p class="vx-kicker">01 / SYSTEM ARCHITECTURE</p><h2>技术服务于可复核的数据流程</h2><p>前端负责探索与呈现；后端执行身份、权限和发布规则；数据库保留来源和审核轨迹。</p></div></header>
     <TechnologyGalaxy/>
     <p class="technology-version-note">版本依据为仓库锁定的 <code>apps/api/pom.xml</code> 与 <code>apps/web/package.json</code>。</p>

@@ -1,0 +1,74 @@
+[
+  {
+    "archive": "efloras.flora_of_china.zip",
+    "sha256": "d79ad4aaba0be529e54929b92c56fa880900fcaf0a571cf2bb912a086ddbc858",
+    "rows": {
+      "Brassica napus": {
+        "row": 2321,
+        "record": "cb70ec09ec6ea1144636c32a6bc74c93f5bc37fce0c22a302c5eb9a2d3156f46",
+        "source": "9a132b06101c7917ccfba6f04fe50785b8d9836f6b022763a928a72689b34f5a",
+        "fields": 22
+      },
+      "Camellia oleifera": {
+        "row": 4072,
+        "record": "1dc958fb8d586f2ca01bf4a8c5ee135205532a63aa16a75340db393107a31943",
+        "source": "9a132b06101c7917ccfba6f04fe50785b8d9836f6b022763a928a72689b34f5a",
+        "fields": 25
+      },
+      "Helianthus annuus": {
+        "row": 10367,
+        "record": "38414d0416e04c52d39027b177dea2bd9ed5ac15915daab85eec783e6bb9d269",
+        "source": "9a132b06101c7917ccfba6f04fe50785b8d9836f6b022763a928a72689b34f5a",
+        "fields": 18
+      },
+      "Oryza sativa": {
+        "row": 14547,
+        "record": "134182ff0a1789fbf23172a57120e374f8a8d8bbc0020e45625a7eb34d42b2c9",
+        "source": "9a132b06101c7917ccfba6f04fe50785b8d9836f6b022763a928a72689b34f5a",
+        "fields": 10
+      },
+      "Zea mays": {
+        "row": 22621,
+        "record": "1c4bdf91ff984f4785aae50436ab9c352e43309a3dbcfb967d5155f9994e351f",
+        "source": "9a132b06101c7917ccfba6f04fe50785b8d9836f6b022763a928a72689b34f5a",
+        "fields": 9
+      }
+    }
+  },
+  {
+    "archive": "combined.zip",
+    "sha256": "d444ba2eca78a4e640db890e7958387b3cc64e61222c515792c27607ba2aa251",
+    "rows": {
+      "Brassica napus": {
+        "row": 7880,
+        "record": "ce88535e72863457c6707974ef39a56c717c1c10ceaeeb2f7b9369e0d7edf699",
+        "source": "5b6b6371efe85c81b2cac313e366c2c187a4e7ca8f9cac7e85fbfc3a065d1345",
+        "fields": 28
+      },
+      "Camellia oleifera": {
+        "row": 9269,
+        "record": "7e2aa8d736d3cd250b8222f94807deead17213fb29502dde5d498cbc82796d73",
+        "source": "5b6b6371efe85c81b2cac313e366c2c187a4e7ca8f9cac7e85fbfc3a065d1345",
+        "fields": 25
+      },
+      "Helianthus annuus": {
+        "row": 26193,
+        "record": "825d7323a425d660f4e9803d33f1e685b9b2865bbdaa1a23a0cb782c03046d5a",
+        "source": "5b6b6371efe85c81b2cac313e366c2c187a4e7ca8f9cac7e85fbfc3a065d1345",
+        "fields": 27
+      },
+      "Oryza sativa": {
+        "row": 37661,
+        "record": "0221013fdbf9857ef6901db8639c916314dc2c78bb9b061c87d0805ae237d44a",
+        "source": "5b6b6371efe85c81b2cac313e366c2c187a4e7ca8f9cac7e85fbfc3a065d1345",
+        "fields": 12
+      },
+      "Zea mays": {
+        "row": 58879,
+        "record": "c43ae6ef432ec4da5a380c7978933d25c21a8a7d11a9fc4543038f01a80392d5",
+        "source": "5b6b6371efe85c81b2cac313e366c2c187a4e7ca8f9cac7e85fbfc3a065d1345",
+        "fields": 17
+      }
+    }
+  }
+]
