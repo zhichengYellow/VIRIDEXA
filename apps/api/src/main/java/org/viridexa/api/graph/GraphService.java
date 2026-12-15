@@ -90,7 +90,7 @@ public class GraphService {
   if(prefix.equals("candidate")){
    rows=jdbc.queryForList("SELECT CONCAT('candidate:',c.id) AS id,IF(c.pipeline='LIPID','MEASUREMENT',c.pipeline) AS node_type,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.scientific_name')),JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.scientificName')),JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.synonym_name')),CONCAT(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.sample_id')),' / ',COALESCE(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.analyte')),JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.kind')))),CONCAT(c.pipeline,' / ',LEFT(c.id,12))) AS display_label,c.graph_state AS verification_state,c.publication_state,c.source_id,c.locator,JSON_OBJECT('pipeline',c.pipeline,'normalizationState',c.normalization_state) AS attributes FROM graph_candidate c WHERE c.id=?"+scope(admin),key);
   }else if(prefix.equals("trait")){
-   var parts=key.split(":");rows=jdbc.queryForList("SELECT CONCAT('trait:',candidate_id,':',field_key,':',ordinality) AS id,'TRAIT' AS node_type,CONCAT(field_key,': ',source_term) AS display_label,graph_state AS verification_state,publication_state,source_id,locator,JSON_OBJECT('field',field_key,'sourceTerm',source_term,'concept',concept,'vocabularyVersion',vocabulary_version) AS attributes FROM graph_trait WHERE candidate_id=? AND field_key=? AND ordinality=?"+scope(admin),parts[0],parts[1],Integer.parseInt(parts[2]));
+   var parts=key.split(":");rows=jdbc.queryForList(TRAIT_SELECT+" AND field_key=? AND ordinality=?"+scope(admin),parts[0],parts[1],Integer.parseInt(parts[2]));
   }else if(prefix.equals("pname")||prefix.equals("tname")){
    boolean plantName=prefix.equals("pname");String table=plantName?"plant_name":"taxon_name",owner=plantName?"plant_id":"taxon_id";
    var names=jdbc.queryForList("SELECT n.*,e.locator,s.id AS source_id FROM "+table+" n LEFT JOIN evidence e ON e.id=n.evidence_id LEFT JOIN source_asset a ON a.id=e.source_asset_id LEFT JOIN scientific_source_version s ON s.sha256=a.sha256 WHERE n.id=? LIMIT 1",Long.parseLong(key));
@@ -104,6 +104,15 @@ public class GraphService {
    rows=jdbc.queryForList("SELECT CONCAT('plant:',p.id) AS id,'PLANT' AS node_type,COALESCE(t.canonical_name,CONCAT('Plant ',p.id)) AS display_label,'SOURCE_REPORTED' AS verification_state,IF(p.is_public=1,'METADATA_ONLY','CANDIDATE') AS publication_state,p.source_id,p.locator,JSON_OBJECT('reviewState',p.review_state,'visibilityState',p.visibility_state) AS attributes,SUBSTRING_INDEX(s.dataset,'/',-1) AS label,s.sha256,s.version_label,s.license_state FROM graph_catalog p LEFT JOIN taxon t ON t.id=p.taxon_id LEFT JOIN scientific_source_version s ON s.id=p.source_id WHERE p.id=?"+(admin?"":" AND p.is_public=1"),Long.parseLong(key));
   }else if(prefix.equals("taxon")){
    rows=jdbc.queryForList("SELECT CONCAT('taxon:',t.id) AS id,'TAXON' AS node_type,t.canonical_name AS display_label,'SOURCE_REPORTED' AS verification_state,IF(t.is_public=1,'METADATA_ONLY','CANDIDATE') AS publication_state,t.source_id,t.locator,JSON_OBJECT('rank',t.taxon_rank,'identityState',t.identity_state) AS attributes,SUBSTRING_INDEX(s.dataset,'/',-1) AS label,s.sha256,s.version_label,s.license_state FROM graph_taxon t LEFT JOIN scientific_source_version s ON s.id=t.source_id WHERE t.id=?"+(admin?"":" AND t.is_public=1"),Long.parseLong(key));
+  }else if(prefix.equals("source")){
+   rows=jdbc.queryForList("""
+    SELECT CONCAT('source:',id) AS id,'SOURCE' AS node_type,SUBSTRING_INDEX(dataset,'/',-1) AS display_label,
+      IF(integrity_state='VERIFIED','VERIFIED_INTEGRITY',integrity_state) AS verification_state,
+      'METADATA_ONLY' AS publication_state,id AS source_id,JSON_OBJECT() AS locator,
+      JSON_OBJECT('licenseState',license_state,'version',version_label,'sha256',sha256) AS attributes,
+      SUBSTRING_INDEX(dataset,'/',-1) AS label,sha256,version_label,license_state
+    FROM scientific_source_version WHERE id=?
+    """,key);
   }else if(prefix.equals("sample")){
    String visible="EXISTS(SELECT 1 FROM scientific_lipid_observation o JOIN public_source_record f ON f.id=o.candidate_id WHERE o.sample_id=sm.id)";
    rows=jdbc.queryForList("SELECT CONCAT('sample:',sm.id) AS id,'SAMPLE' AS node_type,CONCAT(sm.study_key,' / ',sm.sample_key) AS display_label,'SOURCE_REPORTED' AS verification_state,IF("+visible+",'SOURCE_PUBLIC','CANDIDATE') AS publication_state,sm.source_id,JSON_OBJECT() AS locator,JSON_OBJECT('studyId',sm.study_key,'sampleKey',sm.sample_key,'linkageState',sm.linkage_state) AS attributes FROM scientific_sample sm WHERE sm.id=?"+(admin?"":" AND "+visible),key);
@@ -132,22 +141,25 @@ public class GraphService {
  // Push native-key predicates into each relationship branch before UNION. Public endpoint
  // checks and the exact graph_public_edge definitions are preserved; no graph data is copied.
  private record EdgeQuery(String sql,List<Object> parameters,String sortPrefix){}
- private String publicEdges(String prefix,String key,List<Object> args,String last,String relation,String type,String state,String publication,int size,List<EdgeQuery> sourceQueries){
+ private String publicEdges(Node center,String prefix,String key,List<Object> args,String last,String relation,String type,String state,String publication,int size,List<EdgeQuery> sourceQueries){
   args.clear();var branches=new ArrayList<String>();
   switch(prefix){
    case "candidate" -> {
     branches.add("""
-SELECT CONCAT('cs:',c.id),CONCAT('candidate:',c.id),CONCAT('source:',c.source_id),'SOURCED_FROM','观测直接来源',c.graph_state,c.publication_state,c.source_id,c.locator FROM graph_candidate c WHERE c.id IN(SELECT id FROM public_source_record) AND c.id=?
+SELECT CONCAT('cs:',c.id),CONCAT('candidate:',c.id),CONCAT('source:',c.source_id),'SOURCED_FROM','观测直接来源',c.graph_state,c.publication_state,c.source_id,c.locator FROM graph_candidate c WHERE c.id IN(SELECT id FROM public_source_record WHERE id=?) AND c.id=?
 """);
-    args.add(key);
+    args.add(key);args.add(key);
     branches.add("""
-SELECT CONCAT('sm:',o.candidate_id),CONCAT('sample:',o.sample_id),CONCAT('candidate:',o.candidate_id),'HAS_MEASUREMENT','独立样本观测',c.graph_state,c.publication_state,c.source_id,c.locator FROM scientific_lipid_observation o JOIN graph_candidate c ON c.id=o.candidate_id AND c.source_id=o.source_id JOIN scientific_sample sm ON sm.id=o.sample_id WHERE JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.study_id'))=sm.study_key AND JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.sample_id'))=sm.sample_key AND c.id IN(SELECT id FROM public_source_record) AND o.candidate_id=?
+SELECT CONCAT('sm:',o.candidate_id),CONCAT('sample:',o.sample_id),CONCAT('candidate:',o.candidate_id),'HAS_MEASUREMENT','独立样本观测',c.graph_state,c.publication_state,c.source_id,c.locator FROM scientific_lipid_observation o JOIN graph_candidate c ON c.id=o.candidate_id AND c.source_id=o.source_id JOIN scientific_sample sm ON sm.id=o.sample_id WHERE JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.study_id'))=sm.study_key AND JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.sample_id'))=sm.sample_key AND c.id IN(SELECT id FROM public_source_record WHERE id=?) AND o.candidate_id=?
 """);
-    args.add(key);
+    args.add(key);args.add(key);
     branches.add("""
-SELECT CONCAT('doc:',l.id),CONCAT('candidate:',l.candidate_id),CONCAT('source:',l.document_source_id),'SUPPORTED_BY','明确关联原文献',c.graph_state,c.publication_state,l.document_source_id,l.locator FROM scientific_evidence_link l JOIN graph_candidate c ON c.id=l.candidate_id WHERE c.id IN(SELECT id FROM public_source_record) AND l.candidate_id=?
+SELECT CONCAT('doc:',l.id),CONCAT('candidate:',l.candidate_id),CONCAT('source:',l.document_source_id),'SUPPORTED_BY','明确关联原文献',c.graph_state,c.publication_state,l.document_source_id,l.locator FROM scientific_evidence_link l JOIN graph_candidate c ON c.id=l.candidate_id WHERE c.id IN(SELECT id FROM public_source_record WHERE id=?) AND l.candidate_id=?
 """);
-    args.add(key);
+    args.add(key);args.add(key);
+    // Both ends of these self-joins must be taxonomy records. An OR over both
+    // IDs otherwise makes TiDB build the taxonomy join even for morphology.
+    if("TAXONOMY".equals(center.nodeType())){
     branches.add("""
 SELECT CONCAT('accepted_taxon_id:',c.id,':',t.id),CONCAT('candidate:',c.id),CONCAT('candidate:',t.id),'ACCEPTED_TAXON','同来源版本原生分类 ID 引用',c.graph_state,IF(c.publication_state IN ('PUBLISHED','SOURCE_PUBLIC') AND IF(EXISTS(SELECT 1 FROM public_source_record target_fact WHERE target_fact.id=t.id),'SOURCE_PUBLIC','CANDIDATE') IN ('PUBLISHED','SOURCE_PUBLIC'),'SOURCE_PUBLIC','CANDIDATE'),c.source_id,c.locator FROM graph_candidate c JOIN scientific_candidate t FORCE INDEX (ix_graph_taxon_reference) ON t.source_id=c.source_id AND t.pipeline='TAXONOMY' AND t.graph_namespace=LEFT(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.source_namespace')),32) AND t.graph_native_taxon_id=LEFT(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.accepted_taxon_id')),191) AND (CAST(JSON_UNQUOTE(JSON_EXTRACT(t.normalized_payload,'$.source_taxon_id')) AS CHAR(191)) COLLATE utf8mb4_bin)=(CAST(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.accepted_taxon_id')) AS CHAR(191)) COLLATE utf8mb4_bin) AND (CAST(JSON_UNQUOTE(JSON_EXTRACT(t.normalized_payload,'$.source_namespace')) AS CHAR(32)) COLLATE utf8mb4_bin)=(CAST(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.source_namespace')) AS CHAR(32)) COLLATE utf8mb4_bin) WHERE c.pipeline='TAXONOMY' AND JSON_TYPE(JSON_EXTRACT(c.normalized_payload,'$.accepted_taxon_id'))='STRING' AND JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.accepted_taxon_id'))<>'' AND JSON_TYPE(JSON_EXTRACT(t.normalized_payload,'$.source_taxon_id'))='STRING' AND JSON_TYPE(JSON_EXTRACT(c.normalized_payload,'$.source_namespace'))='STRING' AND c.id IN(SELECT id FROM public_source_record) AND t.id IN(SELECT id FROM public_source_record) AND (c.id=? OR t.id=?)
 """);
@@ -156,13 +168,29 @@ SELECT CONCAT('accepted_taxon_id:',c.id,':',t.id),CONCAT('candidate:',c.id),CONC
 SELECT CONCAT('parent_taxon_id:',c.id,':',t.id),CONCAT('candidate:',c.id),CONCAT('candidate:',t.id),'PARENT_TAXON','同来源版本原生分类 ID 引用',c.graph_state,IF(c.publication_state IN ('PUBLISHED','SOURCE_PUBLIC') AND IF(EXISTS(SELECT 1 FROM public_source_record target_fact WHERE target_fact.id=t.id),'SOURCE_PUBLIC','CANDIDATE') IN ('PUBLISHED','SOURCE_PUBLIC'),'SOURCE_PUBLIC','CANDIDATE'),c.source_id,c.locator FROM graph_candidate c JOIN scientific_candidate t FORCE INDEX (ix_graph_taxon_reference) ON t.source_id=c.source_id AND t.pipeline='TAXONOMY' AND t.graph_namespace=LEFT(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.source_namespace')),32) AND t.graph_native_taxon_id=LEFT(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.parent_taxon_id')),191) AND (CAST(JSON_UNQUOTE(JSON_EXTRACT(t.normalized_payload,'$.source_taxon_id')) AS CHAR(191)) COLLATE utf8mb4_bin)=(CAST(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.parent_taxon_id')) AS CHAR(191)) COLLATE utf8mb4_bin) AND (CAST(JSON_UNQUOTE(JSON_EXTRACT(t.normalized_payload,'$.source_namespace')) AS CHAR(32)) COLLATE utf8mb4_bin)=(CAST(JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.source_namespace')) AS CHAR(32)) COLLATE utf8mb4_bin) WHERE c.pipeline='TAXONOMY' AND JSON_TYPE(JSON_EXTRACT(c.normalized_payload,'$.parent_taxon_id'))='STRING' AND JSON_UNQUOTE(JSON_EXTRACT(c.normalized_payload,'$.parent_taxon_id'))<>'' AND JSON_TYPE(JSON_EXTRACT(t.normalized_payload,'$.source_taxon_id'))='STRING' AND JSON_TYPE(JSON_EXTRACT(c.normalized_payload,'$.source_namespace'))='STRING' AND c.id IN(SELECT id FROM public_source_record) AND t.id IN(SELECT id FROM public_source_record) AND (c.id=? OR t.id=?)
 """);
     args.add(key);args.add(key);
+    }
+    // Resolve possible plant IDs first. Joining the entire catalogue (with its
+    // review history) before filtering by the candidate can exhaust TiDB memory.
+    // This is only a prefilter; graph_catalog and public_source_record still
+    // authorize both ends and the full binary name is checked below.
+    if(relation==null||relation.equals("SOURCE_NAME_RECORD")){
+     var name=PublicScientificData.object(center.attributes().get("normalizedValue")).get("scientific_name");
+     var plants=jdbc.queryForList("""
+      SELECT p.id FROM taxon t JOIN plant p ON p.taxon_id=t.id
+      WHERE t.canonical_name=? LIMIT 65
+      """,Long.class,name);
+     if(!plants.isEmpty()){
+      boolean bounded=plants.size()<=64;
+      String ids=bounded?" AND p.id IN ("+String.join(",",Collections.nCopies(plants.size(),"?"))+")":"";
     branches.add("""
 SELECT CONCAT('source-name:',p.id,':',f.id),CONCAT('plant:',p.id),CONCAT('candidate:',f.id),'SOURCE_NAME_RECORD','原文学名精确相同的来源记录',f.knowledge_confidence,'SOURCE_PUBLIC',f.source_id,f.locator
 FROM graph_catalog p JOIN taxon t ON t.id=p.taxon_id JOIN scientific_candidate c ON c.graph_scientific_name=LEFT(t.canonical_name,191) COLLATE utf8mb4_bin
  JOIN public_source_record f ON f.id=c.id
 WHERE p.is_public=1 AND BINARY JSON_UNQUOTE(JSON_EXTRACT(f.normalized_payload,'$.scientific_name'))=BINARY t.canonical_name AND f.id=?
-""");
-    args.add(key);
+"""+ids);
+      args.add(key);if(bounded)args.addAll(plants);
+     }
+    }
    }
    case "source" -> {
     branches.add("""
@@ -321,7 +349,7 @@ SELECT CONCAT('ss:',s.id),CONCAT('sample:',s.id),CONCAT('source:',s.source_id),'
    base+=" UNION ALL SELECT CONCAT('source-name:',p.id,':',f.id),CONCAT('plant:',p.id),CONCAT('candidate:',f.id),'SOURCE_NAME_RECORD','原文学名精确相同的来源记录',f.knowledge_confidence,'SOURCE_PUBLIC',f.source_id,f.locator FROM graph_catalog p JOIN taxon t ON t.id=p.taxon_id JOIN scientific_candidate c ON c.graph_scientific_name=LEFT(t.canonical_name,191) COLLATE utf8mb4_bin JOIN public_source_record f ON f.id=c.id WHERE p.id=? AND p.is_public=1 AND c.graph_scientific_name=LEFT(?,191) COLLATE utf8mb4_bin AND BINARY JSON_UNQUOTE(JSON_EXTRACT(f.normalized_payload,'$.scientific_name'))=BINARY t.canonical_name";args.add(plantId);args.add(center.displayLabel());
    if(admin){base+=" UNION ALL SELECT CONCAT('course-plant:',sm.id),CONCAT('plant:',sm.plant_id),CONCAT('course-sample:',sm.id),'HAS_RESEARCH_RECORD','目录登记的课程样本（待复核）','SOURCE_REPORTED','CANDIDATE',CONCAT('file:',e.source_asset_id),e.locator FROM research_sample sm LEFT JOIN evidence e ON e.id=sm.evidence_id WHERE sm.plant_id=?";args.add(plantId);}
   }
-  if(!admin&&!prefix.equals("plant"))base=publicEdges(prefix,id.substring(id.indexOf(':')+1),args,last,relation,type,state,publication,size,sourceQueries);
+  if(!admin&&!prefix.equals("plant"))base=publicEdges(center,prefix,id.substring(id.indexOf(':')+1),args,last,relation,type,state,publication,size,sourceQueries);
   if(!admin&&prefix.equals("trait")){
    args.clear();base="SELECT "+fields+" FROM graph_trait_edge WHERE 1=0";
   }
@@ -352,7 +380,8 @@ SELECT CONCAT('ss:',s.id),CONCAT('sample:',s.id),CONCAT('source:',s.source_id),'
   }else rows=jdbc.queryForList("SELECT * FROM ("+base+") ge WHERE id>?"+scope(admin)+where+" ORDER BY id LIMIT ?",args.toArray());
   boolean more=rows.size()>size;var edges=new ArrayList<Edge>();var nodes=new LinkedHashMap<String,Node>();nodes.put(id,center);
   var pageRows=rows.stream().limit(size).toList();
-  var batch=!admin&&prefix.equals("plant")?plantTargets(id,pageRows):Map.<String,Node>of();
+  var batch=!admin&&prefix.equals("plant")?plantTargets(id,pageRows)
+    :!admin&&"MORPHOLOGY".equals(center.nodeType())?traitTargets(center,pageRows):Map.<String,Node>of();
   for(var row:pageRows){
    String from=text(row,"from_id"),to=text(row,"to_id");
    for(String endpoint:List.of(from,to))if(!nodes.containsKey(endpoint)){
@@ -361,13 +390,38 @@ SELECT CONCAT('ss:',s.id),CONCAT('sample:',s.id),CONCAT('source:',s.source_id),'
    }
    Node target=batch.get(to);
    // Name assertions override the catalog citation. Otherwise preserve the edge's own locator.
-   var refs=!admin&&prefix.equals("plant")&&text(row,"id").startsWith("pi:")?center.sourceReference():target!=null&&(to.startsWith("candidate:")||target.sourceReference().stream().anyMatch(r->r.sourceId().startsWith("file:")))
+   boolean sameEvidence=!admin&&(
+     (prefix.equals("plant")&&text(row,"id").startsWith("pi:"))||
+     (prefix.equals("candidate")&&Set.of("SOURCED_FROM","HAS_TRAIT","SOURCE_NAME_RECORD","HAS_MEASUREMENT").contains(text(row,"relation_type"))));
+   var refs=sameEvidence?center.sourceReference():target!=null&&(to.startsWith("candidate:")||target.sourceReference().stream().anyMatch(r->r.sourceId().startsWith("file:")))
      ?target.sourceReference():references(row);
    edges.add(new Edge(text(row,"id"),from,to,text(row,"relation_type"),text(row,"display_label"),text(row,"verification_state"),text(row,"publication_state"),refs));
   }
   return new Page(new ArrayList<>(nodes.values()),edges,id,more?cursor(context,text(rows.get(size-1),"id")):null,more,41,40,view(admin),NOTICE);
  }
  // Only hydrate this authorized page. No application cache crosses visibility changes.
+ private static final String TRAIT_SELECT="""
+  SELECT CONCAT('trait:',candidate_id,':',field_key,':',ordinality) AS id,'TRAIT' AS node_type,CONCAT(field_key,': ',source_term) AS display_label,graph_state AS verification_state,publication_state,source_id,locator,JSON_OBJECT('field',field_key,'sourceTerm',source_term,'concept',concept,'vocabularyVersion',vocabulary_version) AS attributes FROM graph_trait WHERE candidate_id=?
+  """;
+ // Each trait is a projection of this candidate, including its source and locator.
+ // Fetch only the current page, sharing the already resolved evidence in this request.
+ private Map<String,Node> traitTargets(Node center,List<Map<String,Object>> edges){
+  var ids=edges.stream().filter(e->"HAS_TRAIT".equals(text(e,"relation_type")))
+    .map(e->text(e,"to_id")).distinct().toList();
+  if(ids.isEmpty())return Map.of();
+  var args=new ArrayList<Object>();
+  args.add(center.id().substring("candidate:".length()));
+  args.addAll(ids);
+  String sql=TRAIT_SELECT+PUBLIC+" AND CONCAT('trait:',candidate_id,':',field_key,':',ordinality) IN ("
+    +String.join(",",Collections.nCopies(ids.size(),"?"))+")";
+  var result=new HashMap<String,Node>();
+  for(var row:jdbc.queryForList(sql,args.toArray())){
+   String id=text(row,"id");
+   result.put(id,new Node(id,"TRAIT",text(row,"display_label"),text(row,"verification_state"),
+     text(row,"publication_state"),center.sourceReference(),PublicScientificData.object(row.get("attributes"))));
+  }
+  return result;
+ }
  private Map<String,Node> plantTargets(String plant,List<Map<String,Object>> edges){
   var targets=new HashMap<String,Node>();
   var names=new ArrayList<Object>();names.add(Long.parseLong(plant.substring(6)));

@@ -49,4 +49,37 @@ class GraphRulesTest {
   assertThrows(ResponseStatusException.class,()->service.neighbors("plant:1",null,null,null,"INVENTED",10,null,1));
   verifyNoInteractions(jdbc);
  }
+ @Test void morphologyExpandsOnlyItsOwnTraitPageWithoutTaxonomyJoins(){
+  String key="a".repeat(64),center="candidate:"+key;
+  var jdbc=mock(JdbcTemplate.class);
+  when(jdbc.queryForList(anyString(),any(Object[].class))).thenAnswer(call->{
+   String sql=call.getArgument(0);
+   if(sql.startsWith("SELECT CONCAT('candidate:'"))return List.of(Map.of("id",center,"node_type","MORPHOLOGY",
+     "display_label","test","verification_state","MACHINE_EXTRACTED","publication_state","SOURCE_PUBLIC","attributes","{}"));
+   if(sql.startsWith("SELECT * FROM (")){
+    assertFalse(sql.contains("accepted_taxon_id:"));
+    assertFalse(sql.contains("parent_taxon_id:"));
+    assertFalse(sql.contains("IN(SELECT id FROM public_source_record)"));
+    return List.of(traitRow(key,1),traitRow(key,2),traitRow(key,3));
+   }
+   if(sql.startsWith("SELECT CONCAT('trait:'")){
+    assertEquals(List.of(key,traitId(key,1),traitId(key,2)),Arrays.asList(call.getArguments()).subList(1,4));
+    return List.of(traitNode(key,1),traitNode(key,2));
+   }
+   return List.of();
+  });
+  Page page=new GraphService(jdbc).neighbors(center,"HAS_TRAIT",null,null,2,null,1);
+  assertTrue(page.hasMore());
+  assertEquals(2,page.edges().size());
+  assertEquals(3,page.nodes().size());
+  verify(jdbc,times(1)).queryForList(startsWith("SELECT CONCAT('trait:'"),any(Object[].class));
+ }
+ private String traitId(String key,int n){return "trait:"+key+":leaf_shape:"+n;}
+ private Map<String,Object> traitRow(String key,int n){
+  return Map.of("id","ct:"+key+":leaf_shape:"+n,"from_id","candidate:"+key,"to_id",traitId(key,n),
+    "relation_type","HAS_TRAIT","verification_state","MACHINE_EXTRACTED","publication_state","SOURCE_PUBLIC","display_label","trait");
+ }
+ private Map<String,Object> traitNode(String key,int n){
+  return Map.of("id",traitId(key,n),"display_label","trait","verification_state","MACHINE_EXTRACTED","publication_state","SOURCE_PUBLIC","attributes","{}");
+ }
 }
